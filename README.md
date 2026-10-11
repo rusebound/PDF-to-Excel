@@ -4,7 +4,8 @@
 **Ã–nemli:** Web sÃ¼rÃ¼mÃ¼nÃ¼n Ã¶zellikleri Windows masaÃ¼stÃ¼ motoruyla birebir aynÄ± deÄŸildir. [Gizlilik ve teknik sÄ±nÄ±rlar](docs/GIZLILIK_VE_SINIRLAR.md) Â· [Denetlenebilir web kaynak kodu](web-src/).
 <!-- /TARAYICIDA_CEVRIMDISI_SURUM -->
 
-### Web sürümü — sayfa limiti kaldırıldı
+### Web sürümü — tablo hücresi algılama ve sayfa limiti
+
 
 - **PDF sayfa sayısı için 120 sayfa sınırı artık bulunmuyor.** Bütün sayfalar sırayla incelenir.
 - Uzun belgelerde işlenen sayfa sayısı gösterilir; **İşlemi durdur** düğmesi bulunur.
