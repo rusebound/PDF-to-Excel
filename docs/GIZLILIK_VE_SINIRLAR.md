@@ -1,0 +1,33 @@
+# Gizlilik, veri güvenliği ve kullanım sınırları
+
+**Yayıncı:** Demirhan Özdemir · **Dil:** Türkçe
+
+## İşlenen belgeler nerede kalır?
+
+- Kullanıcı dosyası `input[type=file]` / tarayıcı dosya seçicisi üzerinden **yerel belleğe** alınır.
+- PDF metni, görüntü, OCR ve dışa aktarım işlemleri istemcide JavaScript/WebAssembly ile gerçekleştirilir.
+- Uygulama dosya yükleyen POST isteği, harici OCR/dönüştürme API'si, analiz/telemetri, kullanıcı kaydı, reklam ve sunucu saklama mekanizması içermez.
+- Çıktı `Blob` ve cihazın yerel indirme işlemiyle oluşturulur.
+- Tesseract OCR motoru ve dil modeli de dahil olmak üzere JavaScript/WASM çalışma dosyaları GitHub Pages üzerinden indirilir. **Bu indirme, kullanıcının belgesinin GitHub'a yüklendiği anlamına gelmez.**
+
+## Gizlilik güvencesinin gerçek sınırları
+
+- GitHub Pages sunucusu, HTTP isteklerinde IP adresi, tarayıcı bilgisi ve istenen statik dosyaların yolunu görebilir. Sıfır ağ trafiği veya sıfır bağlantı meta verisi iddiası yoktur.
+- Kurumsal proxy, güvenlik duvarı, yönetilen tarayıcı/eklenti, DLP veya EDR sistemleri trafiği ve yerel dosya etkinliğini ayrıca kaydedebilir.
+- Tarayıcı belleği ve geçici verilerin işletim sistemi tarafından diske yazılmaması garanti edilemez.
+- Üçüncü taraf PDF ve OCR bileşenlerinin güvenlik açıklarına karşı tarayıcı güncel tutulmalıdır.
+- Bu uygulama bağımsız kurumsal güvenlik sertifikasyonu sağlamaz.
+- Web sitelerini kullanmak yönetici yetkisi gerektirmez, ancak kurumunuzun GitHub Pages, JS, WASM, dosya seçimi veya indirmeler üzerindeki engellerini aşamaz. İzin gerekiyorsa BT biriminden onay alın.
+
+## İşlev sınırları
+
+- **OCR:** Türkçe görsel/PDF sayfası tanıma ve alan seçimi; sonuç OCR kalite sınırlarına tabidir.
+- **PDF → Word:** Düzenlenebilir dijital metin ya da görsel sayfa modu. Aynı anda bütün grafiklerin birebir korunması ve kusursuz düzenlenebilirlik garanti değildir.
+- **PDF → Excel:** Temel hizalı dijital tablolar; en yaygın sütun dizilimindeki satırlar çıkartılır, düzensiz satırlar raporlanarak atlanabilir. Tarama ve karmaşık tablo için uygun değildir.
+- **Filigran İnceleme:** Yalnızca metin bazlı filigran aday raporu; **filigran kaldırma yoktur**. İnceleme PDF'yi değiştirmez.
+
+## Üçüncü taraf
+
+PDF.js / pdfjs-dist 5.4.624 (Apache-2.0), docx 9.10.0 (MIT), fflate 0.8.3 (MIT). OCR projesinde ayrıca Tesseract.js, Tesseract Core ve Türkçe OCR modelini içeren yerel paket vardır; paketli üçüncü taraf lisansları ayrıca incelenmelidir. Bunların tamamı istemci tarafına gönderilen statik dosyalardır.
+
+**Kritik belge işleme:** Kurumsal bilgi güvenliği politikasının onayını almadan gizli kişisel/kurumsal belge işlemeyin.
