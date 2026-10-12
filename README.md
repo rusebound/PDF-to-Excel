@@ -1,20 +1,23 @@
-<!-- TARAYICIDA_CEVRIMDISI_SURUM -->
-**[KURULUMSUZ WEB UYGULAMASINI AÃ‡](https://rusebound.github.io/PDF-to-Excel/)** â€” DosyanÄ±zÄ± sunucuya yÃ¼klemeden tarayÄ±cÄ±nÄ±zda kullanÄ±n. YÃ¶netici yetkisi veya EXE kurulumu gerekmez; kurumunuzun tarayÄ±cÄ± ve aÄŸ politikalarÄ± yine de geÃ§erlidir.
+# Tablova Web — Portable Python Motoruyla PDF → Excel
 
-**Ã–nemli:** Web sÃ¼rÃ¼mÃ¼nÃ¼n Ã¶zellikleri Windows masaÃ¼stÃ¼ motoruyla birebir aynÄ± deÄŸildir. [Gizlilik ve teknik sÄ±nÄ±rlar](docs/GIZLILIK_VE_SINIRLAR.md) Â· [Denetlenebilir web kaynak kodu](web-src/).
-<!-- /TARAYICIDA_CEVRIMDISI_SURUM -->
-
-### Web sürümü — tablo hücresi algılama ve sayfa limiti
+**Yayıncı: Demirhan Özdemir** · **Ana dil: Türkçe** · **Web: kurulum gerektirmez**
 
 
-- **PDF sayfa sayısı için 120 sayfa sınırı artık bulunmuyor.** Bütün sayfalar sırayla incelenir.
-- Uzun belgelerde işlenen sayfa sayısı gösterilir; **İşlemi durdur** düğmesi bulunur.
-- Önceki 15.000 satırlık yapay sınır kaldırılmıştır. Excel'in çalışma sayfası başına 1.048.576 satır sınırında yeni sayfa oluşturulur.
-- **Gerçek sınırlar:** Tarayıcının belleği, cihaz performansı, PDF'nin işlenebilirliği ve Excel'in teknik özellikleri. Çok büyük PDF dosyaları başarısız olabilir.
-- Taranmış veya karmaşık tabloların kusursuz ayrıştırılması garanti edilmez; tablo satırları ve sayılar kaynakla kontrol edilmelidir.
+Web sürümünde masaüstü portable uygulamanın **aynı Python tablo motoru** `Pyodide/WebAssembly` üzerinde tarayıcı içinde çalıştırılır. PDF belgeleri ve sonuçları sunucuya gönderilmez. Kurumunuzun JavaScript, WebAssembly ve dosya indirme politikaları geçerlidir.
 
-Bu geliştirme **GitHub Pages web sürümüne** uygulanmıştır; Windows portable dağıtımının motoru değiştirilmemiştir.
+### Özellikler
 
+- Çoklu PDF seçimi, listeden kaldırma, toplu ZIP, işlemi durdurma, ilerleme ve Türkçe hata açıklamaları.
+- Hedef klasörü yalnızca kullanıcının açık izniyle seçme; aksi halde tarayıcı indirmesi.
+- Excel tarih, sayı, metin, uzun açıklama ve uyarı biçimleri için portable motorun çıktı kuralları.
+
+### Teknik sınır
+
+**Taranmış PDF/OCR için web ve masaüstü eşdeğerliği henüz sağlanmamıştır.** Hatalı veya eksik Excel üretmek yerine web sürümü bu belgelerde uyarı verir; Windows portable sürümü kullanılmalıdır. Diğer PDF türleri için de sonuçları kaynakla doğrulamak gerekir.
+
+[Kaynak kod](web-src/) · [Üçüncü taraf bileşenler](docs/UCUNCU_TARAF_BAGIMLILIKLAR.md)
+
+---
 
 # Tablova — PDF → Excel Dönüştürücü
 
