@@ -60,6 +60,6 @@ Manifest V3, JavaScript, PDF.js ve yerel XLSX üretim bileşenleri. Üçüncü t
 
 ## Önceki projeler
 
-Önceki Tablova masaüstü ve web çalışmaları korunmuştur. [Web uygulaması](https://rusebound.github.io/PDF-to-Excel/) · [Masaüstü sürümü](https://github.com/rusebound/PDF-to-Excel/releases/tag/v1.1.0) · [Önceki proje açıklaması](https://github.com/rusebound/PDF-to-Excel/blob/6102f04802887fd24f881ee7882ab570045c9748/README.md).
+Önceki Tablova masaüstü ve web çalışmaları korunmuştur. [Web uygulaması](https://rusebound.github.io/PDF-to-Excel/) · [Önceki proje açıklaması](https://github.com/rusebound/PDF-to-Excel/blob/6102f04802887fd24f881ee7882ab570045c9748/README.md).
 
 **Açık PDF Dönüştürücü — Güçlü tablo analizi, kolay kullanım, yerel işlem.**
