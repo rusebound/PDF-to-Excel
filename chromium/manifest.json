@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Açık PDF Dönüştürücü",
+  "version": "0.2.9.5",
+  "description": "Yerel PDF tablolarını çevrimdışı XLSX biçimine dönüştürür.",
+  "permissions": [
+    "activeTab"
+  ],
+  "host_permissions": [
+    "file:///*"
+  ],
+  "action": {
+    "default_title": "PDF → Excel",
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' file:;"
+  }
+}
