@@ -1,5 +1,7 @@
 # PDF to Excel — Açık PDF Dönüştürücü
 
+**Yayıncı: Demirhan ÖZDEMİR**
+
 **PDF'den Excel'e, doğrudan tarayıcınızda.**
 
 PDF tablolarını düzenlenebilir Excel çalışma kitaplarına dönüştürmek için geliştirilmiş, Türkçe ve çevrimdışı çalışan tarayıcı eklentisi. Uzun raporları, çizelgeleri ve çok sayfalı dijital tabloları elle kopyalamak yerine Excel'e aktarın.
