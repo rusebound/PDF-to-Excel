@@ -1,5 +1,6 @@
 // KM02: çizgili, metin tabanlı PDF tabloları. Belirsiz veriyi sessizce atlama.
 import * as pdfjs from "./vendor/pdf.mjs";
+import {extractOpenPdf} from "./openpdf-grid.mjs";
 import {snapJoin,components,grid,borderless,sparseBorderless,textItems,assign,finish} from "./geometry.mjs";
 import {evidence,matchEvidence,partition} from "./text-evidence.mjs";
 import {multiline,continuation} from "./continuation.mjs";
@@ -15,7 +16,8 @@ const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[
 const point=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
 const eps=.45;
 export function options(extra={}) { return {isEvalSupported:false,enableXfa:false,disableFontFace:typeof window==="undefined",...extra}; }
-export async function openPDF(data,extra={}) { return pdfjs.getDocument(options({data,...extra})).promise; }
+const directSizes=new WeakMap();
+export async function openPDF(data,extra={}) { const size=data?.byteLength??data?.length;const doc=await pdfjs.getDocument(options({data,...extra})).promise;if(Number.isSafeInteger(size))directSizes.set(doc,size);return doc; }
 export const rangeStats=new WeakMap();
 export async function openPDFFile(file,extra={}){
  if(!file||!Number.isSafeInteger(file.size)||file.size<1||typeof file.slice!=="function")throw Error("Geçersiz yerel PDF dosyası");
@@ -126,9 +128,15 @@ async function guardClosedExcelTiles(doc,cancel){
  return null;
 }
 export async function toWorkbook(doc,ExcelJS,{progress=()=>{},cancel=()=>false,allowBorderless=false,separateWatermark=false,joinContinuations=false,reuseSchema=false,removeHeaders=false,prior=null,documentSchema=false,recover=false}={}){
+  let fast=null;
+  const size=rangeStats.get(doc)?.size??directSizes.get(doc);
+  if(Number.isSafeInteger(size)&&size>0&&size<=32*1024*1024&&!joinContinuations&&!reuseSchema&&!removeHeaders&&!documentSchema&&!prior){
+   try{const meta=await doc.getMetadata();if(/\bOpenPDF\b/i.test(meta?.info?.Producer||"")&&!cancel())fast=await extractOpenPdf(await doc.getData(),{numPages:doc.numPages,cancel});}catch(e){if(cancel())throw e;}
+  }
+  if(cancel())throw Error("İptal edildi");
   let tiled=null,rightSchema=null,uncertain=false,layoutReason="";
- try{tiled=await classifyDocument(doc,cancel,progress);if(!tiled)rightSchema=await guardClosedExcelTiles(doc,cancel);}
- catch(e){if(!recover||cancel())throw e;uncertain=true;layoutReason=e.message;}const plan=!uncertain&&!tiled&&documentSchema?await scanSchemas(doc,cancel,progress):null;const book=new ExcelJS.Workbook();let sheet,signature=null,rowOffset=0,counts={pages:0,cells:0,merges:0,tables:0,glyphVerified:0,inferred:0,split:0,watermarks:0,continuations:0,headerRows:0,schemaRepairs:0,reconstructedBands:0,joinedSeams:0,duplicateGlyphs:0,centered:0,limitedHeights:0,adaptedFonts:0,reviewPages:0,rawFragments:0,unreadablePages:0,layout:rightSchema?"right-edge-reconstruction":tiled?tiled.order:"sequential"};let audit=null,continuationAudit=null,prev=null,mergeCount=0,header=null,headerProof=null,schema=null,headerAudit=null,schemaAudit=null;const alignment={vertical:"top",wrapText:true},border={top:{style:"thin"},left:{style:"thin"},bottom:{style:"thin"},right:{style:"thin"}};
+ try{if(!fast){tiled=await classifyDocument(doc,cancel,progress);if(!tiled)rightSchema=await guardClosedExcelTiles(doc,cancel);}}
+ catch(e){if(!recover||cancel())throw e;uncertain=true;layoutReason=e.message;}const plan=!uncertain&&!tiled&&documentSchema?await scanSchemas(doc,cancel,progress):null;const book=new ExcelJS.Workbook();let sheet,signature=null,rowOffset=0,counts={pages:0,cells:0,merges:0,tables:0,glyphVerified:0,inferred:0,split:0,watermarks:0,continuations:0,headerRows:0,schemaRepairs:0,reconstructedBands:0,joinedSeams:0,duplicateGlyphs:0,centered:0,limitedHeights:0,adaptedFonts:0,reviewPages:0,rawFragments:0,unreadablePages:0,layout:fast?"openpdf-coordinate":rightSchema?"right-edge-reconstruction":tiled?tiled.order:"sequential"};let audit=null,continuationAudit=null,prev=null,mergeCount=0,header=null,headerProof=null,schema=null,headerAudit=null,schemaAudit=null;if(fast)counts.watermarks=fast.overlays;const alignment={vertical:"top",wrapText:true},border={top:{style:"thin"},left:{style:"thin"},bottom:{style:"thin"},right:{style:"thin"}};
  let activeLayout=null;let centerSchema=null,centerView=null;let review=null,reviewPart=0,reviewRows=0;const reviewed=new Set();
  function report(page,reason,fragments=[]){
   if(!reviewed.has(page)){reviewed.add(page);counts.reviewPages++;}
@@ -144,6 +152,8 @@ export async function toWorkbook(doc,ExcelJS,{progress=()=>{},cancel=()=>false,a
  for(let n=1;n<=(tiled?tiled.groups.length:doc.numPages);n++){
   if(cancel())throw Error("İptal edildi");
     let data,rawPage=null,sourcePages=tiled?tiled.groups[n-1].map(i=>i+1):[n];let reconstructed=false;try{
+  if(fast){const p=fast.pages[n-1];data={...p,tables:[p],glyphVerified:0,split:0,watermarks:[],warnings:[]};}
+  else{
   if(!tiled){const p=await doc.getPage(n);try{rawPage=await readPage(p,separateWatermark);}finally{p.cleanup();}
    if(rawPage.fragment&&!rightSchema&&!uncertain){try{tiled=await classifyDocument(doc,cancel,progress,n,rawPage.fragment);sourcePages=tiled.groups[n-1].map(i=>i+1);counts.layout=tiled.order;}catch(e){if(!recover||cancel())throw e;uncertain=true;layoutReason=e.message;}}
   }
@@ -163,6 +173,7 @@ export async function toWorkbook(doc,ExcelJS,{progress=()=>{},cancel=()=>false,a
     if(!data){data=recoverGeometry(raw);report(sourcePages[0],e.message,data.unresolved);}
    }}catch(e){throw Error("Sayfa "+n+": "+e.message);}
   finally{page.cleanup();}if(data.centerSchema){centerSchema=data.centerSchema;centerView=JSON.stringify([page.view,page.rotate]);counts.centered++;}else{centerSchema=null;centerView=null;}}
+  }
  if(data.tables.some(t=>t.rows.some(r=>r.length>16384||r.some(v=>v!==null&&v.length>32767))))throw Error("Excel hücre veya sütun sınırı");
  }catch(e){
   if(!recover||cancel())throw e;
@@ -175,7 +186,8 @@ export async function toWorkbook(doc,ExcelJS,{progress=()=>{},cancel=()=>false,a
   counts.glyphVerified+=data.glyphVerified;counts.split+=data.split;
   if(data.watermarks.length){if(!audit){audit=book.addWorksheet("Filigran adaylari");audit.addRow(["Sayfa","Metin","X","Y","Aci","RGB","Opaklik","Etiket"]);}for(const w of data.watermarks){audit.addRow([w.sourcePage??n,w.text,w.x,w.y,w.angle,w.rgb,w.alpha,w.tags]);counts.watermarks++;}}
   const multi=data.tables.length>1; for(const [ti,table] of data.tables.entries()){const data=table;
-  const sig=JSON.stringify([reconstructed?"reconstructed":"sequential",data.mode,...data.xs.map(x=>Math.round(x*10))]);
+  const anchor=fast?.pages[0]?.xs;const sigXs=anchor&&anchor.length===data.xs.length&&anchor.every((x,i)=>Math.abs(x-data.xs[i])<.1)?anchor:data.xs;
+  const sig=JSON.stringify([reconstructed?"reconstructed":"sequential",data.mode,...sigXs.map(x=>Math.round(x*10))]);
   if(multi||signature!==sig||!sheet||rowOffset+data.rows.length>1048576){sheet=book.addWorksheet("Tablo "+n+(multi?"-"+(ti+1):""));signature=sig;rowOffset=0;mergeCount=0;prev=null;header=null;headerProof=null;activeLayout=layoutColumns(data);activeLayout.widths.forEach((w,i)=>sheet.getColumn(i+1).width=w);}
   if(data.repair&&(data.repair.hidden.length||data.repair.open.length)){if(!schemaAudit){schemaAudit=book.addWorksheet("Geometri adaylari");schemaAudit.addRow(["Sayfa","Gizli sutun sinirlari","Tamamlanan dis kenar","Kanit sayfasi"]);}schemaAudit.addRow([n,JSON.stringify(data.repair.hidden),JSON.stringify(data.repair.open),documentSchema?plan[n-1]?.source:n-1]);counts.schemaRepairs++;}
   if(!header&&data.mode==="ruled"&&!data.merges.some(m=>m.r1===0)&&data.rows.length>1&&headerMatch(data.rows[0],data.rows[0])&&headerStyle(data.rows[0],data)){header=[...data.rows[0]];headerProof=headerSignature(data);}
