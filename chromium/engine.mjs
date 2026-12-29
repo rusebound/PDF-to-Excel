@@ -127,7 +127,7 @@ async function guardClosedExcelTiles(doc,cancel){
  if(conflict)throw Error("Excel PDF: eş satır geometrili kapalı tablo parçaları bulundu; yatay sıra kanıtlanamadı.");
  return null;
 }
-export async function toWorkbook(doc,ExcelJS,{progress=()=>{},cancel=()=>false,allowBorderless=false,separateWatermark=false,joinContinuations=false,reuseSchema=false,removeHeaders=false,prior=null,documentSchema=false,recover=false}={}){
+export async function toWorkbook(doc,ExcelJS,{progress=()=>{},cancel=()=>false,allowBorderless=false,separateWatermark=false,includeWatermarkAudit=true,joinContinuations=false,reuseSchema=false,removeHeaders=false,prior=null,documentSchema=false,recover=false}={}){
   let fast=null;
   const size=rangeStats.get(doc)?.size??directSizes.get(doc);
   if(Number.isSafeInteger(size)&&size>0&&size<=32*1024*1024&&!joinContinuations&&!reuseSchema&&!removeHeaders&&!documentSchema&&!prior){
@@ -152,7 +152,7 @@ export async function toWorkbook(doc,ExcelJS,{progress=()=>{},cancel=()=>false,a
  for(let n=1;n<=(tiled?tiled.groups.length:doc.numPages);n++){
   if(cancel())throw Error("İptal edildi");
     let data,rawPage=null,sourcePages=tiled?tiled.groups[n-1].map(i=>i+1):[n];let reconstructed=false;try{
-  if(fast){const p=fast.pages[n-1];data={...p,tables:[p],glyphVerified:0,split:0,watermarks:[],warnings:[]};}
+  if(fast){const p=fast.pages[n-1];data={...p.tables[0],tables:p.tables,glyphVerified:0,split:0,watermarks:[],warnings:[]};}
   else{
   if(!tiled){const p=await doc.getPage(n);try{rawPage=await readPage(p,separateWatermark);}finally{p.cleanup();}
    if(rawPage.fragment&&!rightSchema&&!uncertain){try{tiled=await classifyDocument(doc,cancel,progress,n,rawPage.fragment);sourcePages=tiled.groups[n-1].map(i=>i+1);counts.layout=tiled.order;}catch(e){if(!recover||cancel())throw e;uncertain=true;layoutReason=e.message;}}
@@ -184,9 +184,9 @@ export async function toWorkbook(doc,ExcelJS,{progress=()=>{},cancel=()=>false,a
  }
  if(uncertain){for(const pageNo of sourcePages)report(pageNo,"Tablo sırası belirsiz; parçalar ayrı tutuldu. "+layoutReason);sheet=null;signature=null;rowOffset=0;prev=null;schema=null;header=null;headerProof=null;}
   counts.glyphVerified+=data.glyphVerified;counts.split+=data.split;
-  if(data.watermarks.length){if(!audit){audit=book.addWorksheet("Filigran adaylari");audit.addRow(["Sayfa","Metin","X","Y","Aci","RGB","Opaklik","Etiket"]);}for(const w of data.watermarks){audit.addRow([w.sourcePage??n,w.text,w.x,w.y,w.angle,w.rgb,w.alpha,w.tags]);counts.watermarks++;}}
+  if(data.watermarks.length){counts.watermarks+=data.watermarks.length;if(includeWatermarkAudit){if(!audit){audit=book.addWorksheet("Filigran adaylari");audit.addRow(["Sayfa","Metin","X","Y","Aci","RGB","Opaklik","Etiket"]);}for(const w of data.watermarks)audit.addRow([w.sourcePage??n,w.text,w.x,w.y,w.angle,w.rgb,w.alpha,w.tags]);}}
   const multi=data.tables.length>1; for(const [ti,table] of data.tables.entries()){const data=table;
-  const anchor=fast?.pages[0]?.xs;const sigXs=anchor&&anchor.length===data.xs.length&&anchor.every((x,i)=>Math.abs(x-data.xs[i])<.1)?anchor:data.xs;
+  const anchor=fast?.pages[0]?.tables?.[0]?.xs;const sigXs=anchor&&anchor.length===data.xs.length&&anchor.every((x,i)=>Math.abs(x-data.xs[i])<.1)?anchor:data.xs;
   const sig=JSON.stringify([reconstructed?"reconstructed":"sequential",data.mode,...sigXs.map(x=>Math.round(x*10))]);
   if(multi||signature!==sig||!sheet||rowOffset+data.rows.length>1048576){sheet=book.addWorksheet("Tablo "+n+(multi?"-"+(ti+1):""));signature=sig;rowOffset=0;mergeCount=0;prev=null;header=null;headerProof=null;activeLayout=layoutColumns(data);activeLayout.widths.forEach((w,i)=>sheet.getColumn(i+1).width=w);}
   if(data.repair&&(data.repair.hidden.length||data.repair.open.length)){if(!schemaAudit){schemaAudit=book.addWorksheet("Geometri adaylari");schemaAudit.addRow(["Sayfa","Gizli sutun sinirlari","Tamamlanan dis kenar","Kanit sayfasi"]);}schemaAudit.addRow([n,JSON.stringify(data.repair.hidden),JSON.stringify(data.repair.open),documentSchema?plan[n-1]?.source:n-1]);counts.schemaRepairs++;}
