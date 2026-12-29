@@ -25,7 +25,7 @@ function validateZip(b){
 async function exportFile(){
  if(!doc)throw Error("PDF seçilmedi");
  $("progress").max=doc.numPages;$("progress").value=0;
- const {book,counts}=await toWorkbook(doc,StreamingExcel,{allowBorderless:true,recover:true,progress:(n,total)=>{$("progress").value=n;status(n+" / "+total+" sayfa işlendi");}});
+ const {book,counts}=await toWorkbook(doc,StreamingExcel,{allowBorderless:true,recover:true,separateWatermark:true,includeWatermarkAudit:false,progress:(n,total)=>{$("progress").value=n;status(n+" / "+total+" sayfa işlendi");}});
  if(counts.pages!==doc.numPages||(!counts.cells&&!counts.rawFragments))throw Error("Sayfa veya hücre doğrulaması başarısız");
  const b=await book.xlsx.writeBuffer();validateZip(b);
  const url=URL.createObjectURL(new Blob([b],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
