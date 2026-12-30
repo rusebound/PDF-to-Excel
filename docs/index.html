@@ -1,4 +1,87 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; font-src 'self'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer"><meta name="robots" content="index, follow"><title>PDF → Excel | Demirhan Özdemir</title><meta name="description" content="Sunucuya belge göndermeden, tarayıcı içinde çalışan Türkçe PDF ve OCR aracı."><link rel="stylesheet" href="./style.css"></head>
-<body data-tool="PDF-to-Excel"><header><div><div class="brand"><span>DO</span> · Belge Araçları</div><div class="publisher">Yayıncı: DEMİRHAN ÖZDEMİR</div></div><nav class="nav" aria-label="Projeler"><a href="https://rusebound.github.io/OCR-Chrome-Edge/" >Türkçe OCR</a><a href="https://rusebound.github.io/PDF-to-Word/" >PDF → Word</a><a href="https://rusebound.github.io/PDF-to-Excel/" class="active" aria-current="page">PDF → Excel</a><a href="https://rusebound.github.io/PDF-Watermark-Remover/" >Filigran İnceleme</a></nav></header>
-<main class="layout"><section class="hero"><span class="eyebrow">YEREL İŞLEM · TÜRKÇE · KURULUMSUZ</span><h1 id="tool-title">PDF → Excel</h1><p id="hero-subtitle">Dijital tablo çıkarımı · Temel web sürümü</p></section><div class="panels"><section class="panel" aria-label="Belge işlemi"><h2>Dosyanızla çalışın</h2><p id="tool-description">Dosyalar tarayıcı içinde işlenir.</p><div class="drop" id="drop"><div class="symbol" aria-hidden="true">▣</div><b>Bir dosyayı buraya sürükleyin</b><p class="small">Dosya sunucuya yüklenmez · Dosya sınırı: <span id="limit">Tarayıcı belleği</span></p><button id="choose" class="secondary" type="button">Dosya seç</button><input type="file" hidden id="file" aria-label="Dosya seç"></div><div id="selected" class="selected"></div><div id="extra"></div><div class="actions"><button id="primary" class="primary" type="button" disabled>İşlemi başlat</button></div><progress id="progress" max="100" value="0" aria-label="İşlem ilerlemesi"></progress><div id="status" class="status" role="status">Henüz dosya seçilmedi.</div><div id="report" class="report"></div></section><aside class="panel muted"><span class="badge">DOSYA YÜKLEME API'Sİ YOK</span><h2>Nasıl çalışır?</h2><ul id="features"></ul><h2>Gerçek sınırlar</h2><p>Bu web sürümü Windows'taki yerel dönüştürme motorunun tüm özelliklerine eşdeğer değildir. Sonucu mutlaka kontrol edin. Türkçe ve İngilizce OCR önizleme özelliğidir; karmaşık, lekeli veya eski taramalarda dönüşüm reddedilebilir. Bağımsız güvenlik denetimi tamamlanmamıştır. Kurumunuz GitHub Pages'i, JavaScript'i, WebAssembly'i veya indirmeleri engelliyorsa çalışmayabilir.</p><p><a id="source" href="https://github.com/rusebound/PDF-to-Excel" rel="noopener noreferrer" class="secondary">Proje ve kullanım bilgileri ↗</a></p></aside></div><div class="privacy"><strong>Gizlilik:</strong> Seçtiğiniz belge sunucuya yüklenmez. Dönüştürme, tanıma ve çıktı oluşturma tarayıcınızda, gerektiğinde yerel geçici disk alanı kullanılarak gerçekleşir. Uygulama kodu ve gerekli motor dosyaları GitHub Pages üzerinden cihazınıza indirilir. GitHub/kurum ağ geçidi normal web isteklerini görebilir; site, belge içeriğini gönderen bir API veya telemetri içermez.</div></main><footer>© 2026 DEMİRHAN ÖZDEMİR · Türkçe web araçları · Geliştirilmiş önizleme (11.5). Kurumunuzun veri güvenliği ilkelerine uyun.</footer><script src="./app.js?v=81e0fae" type="module"></script></body></html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; font-src 'self'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="index, follow">
+<meta name="description" content="Tablova: PDF tablolarınızı cihazınızda düzenlenebilir Excel dosyalarına dönüştürün.">
+<title>Tablova — PDF’den Excel’e | Demirhan Özdemir</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body data-tool="PDF-to-Excel">
+<svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11m6-11v11"/></symbol>
+<symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12m0-6h12"/></symbol>
+<symbol id="i-stack" viewBox="0 0 24 24"><rect x="7" y="3" width="13" height="16" rx="2"/><path d="M16 21H5a2 2 0 0 1-2-2V8m8-1h5m-5 4h5"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M3 10h18"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22S4 18 4 10V5l8-3 8 3v5c0 8-8 12-8 12Z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+</svg>
+<header class="topbar"><div class="topbar-inner">
+<div class="brand-group"><div class="brand"><span class="brand-mark">DO</span><span>Belge Araçları</span></div><div class="publisher">Yayıncı: DEMİRHAN ÖZDEMİR</div></div>
+<nav class="nav" aria-label="Belge araçları">
+<a href="https://rusebound.github.io/OCR-Chrome-Edge/">Türkçe OCR</a>
+<a href="https://rusebound.github.io/PDF-to-Word/">PDF → Word</a>
+<a href="https://rusebound.github.io/PDF-to-Excel/" class="active" aria-current="page">PDF → Excel</a>
+<a href="https://rusebound.github.io/PDF-Watermark-Remover/">Filigran İnceleme</a>
+</nav></div></header>
+<main class="layout">
+<section class="hero" aria-labelledby="tool-title">
+<div class="hero-copy"><span class="eyebrow"><span class="local-dot"></span> YEREL İŞLEM · TÜRKÇE · KURULUMSUZ</span>
+<h1 id="tool-title">Tablova — PDF’den Excel’e</h1>
+<p id="hero-subtitle">PDF tablolarınızı düzenlenebilir Excel dosyalarına dönüştürün. Kurulum gerektirmez, dosyalarınız cihazınızda işlenir.</p>
+<div class="hero-trust"><svg class="icon"><use href="#i-shield"/></svg> Belge yükleme API'si yok</div></div>
+<svg class="conversion-art" viewBox="0 0 440 230" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<defs><linearGradient id="art-bg" x2="1" y2="1"><stop stop-color="#ffe9ed"/><stop offset="1" stop-color="#fff2e4"/></linearGradient><linearGradient id="arrow-bg"><stop stop-color="#f5ae87"/><stop offset="1" stop-color="#b94c53"/></linearGradient></defs>
+<rect x="5" y="12" width="430" height="206" rx="34" fill="url(#art-bg)"/>
+<path d="M26 50h25M38 38v25m354 119h22m-11-11v22" stroke="#f1c4bc" stroke-width="2" stroke-linecap="round"/>
+<circle cx="222" cy="114" r="69" fill="none" stroke="#ebc5c8" stroke-dasharray="4 9"/>
+<g class="art-pdf"><rect x="45" y="32" width="125" height="166" rx="17" fill="#f0cfc9" opacity=".65"/><path d="M57 25h74l35 35v120q0 11-11 11H57q-11 0-11-11V36q0-11 11-11Z" fill="#FFF" stroke="#f0dfdb" stroke-width="1.5"/><path d="M131 25v29q0 6 6 6h29" fill="#FCE7E7" stroke="#F4B6B6"/><rect x="61" y="43" width="52" height="25" rx="6" fill="#DC2626"/><text x="87" y="60" fill="white" font-family="system-ui,sans-serif" font-size="13" font-weight="700" text-anchor="middle">PDF</text>
+<rect x="62" y="83" width="87" height="70" rx="5" fill="#FFF1F2" stroke="#F5C7CB"/><path d="M62 101h87m-87 17h87m-87 17h87m-58-52v70m29-70v70" stroke="#E6A7AC"/><path d="M64 164h56m-56 9h38" stroke="#e2ced0" stroke-width="4" stroke-linecap="round"/></g>
+<g class="art-arrow"><path d="M185 111h67" stroke="url(#arrow-bg)" stroke-width="5" stroke-linecap="round"/><path d="m241 99 13 12-13 12" fill="none" stroke="#b94c53" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g fill="#dc8499"><rect class="data-particle p1" x="179" y="89" width="8" height="8" rx="2"/><rect class="data-particle p2" x="179" y="131" width="7" height="7" rx="2"/><rect class="data-particle p3" x="179" y="76" width="5" height="5" rx="1.5"/></g>
+<g class="art-xlsx"><rect x="277" y="32" width="125" height="166" rx="17" fill="#C9E8D5" opacity=".7"/><path d="M287 25h74l35 35v120q0 11-11 11h-98q-11 0-11-11V36q0-11 11-11Z" fill="#FFF" stroke="#D6E8DC" stroke-width="1.5"/><path d="M361 25v29q0 6 6 6h29" fill="#DCFCE7" stroke="#ADE0BF"/><rect x="291" y="43" width="56" height="25" rx="6" fill="#16A34A"/><text x="319" y="60" fill="white" font-family="system-ui,sans-serif" font-size="13" font-weight="700" text-anchor="middle">XLSX</text><rect x="292" y="83" width="87" height="82" rx="5" fill="#F0FDF4" stroke="#A7DDB8"/><path d="M292 100h87m-87 17h87m-87 16h87m-87 16h87m-58-66v82m29-82v82" stroke="#9AD4AE"/><path d="M297 91h19m10 0h19m10 0h19" stroke="#16A34A" stroke-width="5" stroke-linecap="round"/></g>
+</svg></section>
+<div class="panels">
+<section class="panel workspace" aria-labelledby="work-title">
+<div class="panel-title"><span class="step-mark">01</span><div><h2 id="work-title">Dosyanızı seçin</h2><p id="tool-description">PDF dosyalarınızı seçin veya aşağıdaki alana sürükleyip bırakın.</p></div></div>
+<div class="drop" id="drop"><div class="symbol" aria-hidden="true"><svg class="icon"><use href="#i-upload"/></svg></div><b>PDF dosyalarını buraya bırakın</b><p class="small drop-hint">veya cihazınızdan seçin</p><button id="choose" class="secondary choose-button" type="button">PDF Dosyalarını Seç</button><input type="file" hidden id="file" aria-label="PDF dosyalarını seç"><p class="small file-limit" id="limit">Cihaz kaynaklarıyla sınırlı</p></div>
+<div id="selected" class="selected" aria-live="polite"></div>
+<div class="output-settings"><div class="section-label"><span class="step-mark">02</span> Çıktı seçenekleri</div><div id="extra"></div></div>
+<div class="actions convert-actions"><button id="primary" class="primary" type="button" disabled>Excel’e Dönüştür</button></div>
+<div class="progress-wrap"><div class="section-label progress-label">İşlem durumu</div><progress id="progress" max="100" value="0" aria-label="Dönüştürme ilerlemesi"></progress></div>
+<div id="status" class="status" role="status" aria-live="polite">Henüz dosya seçilmedi.</div>
+<div id="report" class="report" role="region" aria-label="Dönüştürme sonuç raporu" tabindex="0"></div>
+</section>
+<aside class="panel guide" aria-labelledby="guide-title">
+<div class="guide-heading"><span class="mini-label">NASIL ÇALIŞIR?</span><h2 id="guide-title">Üç adımda Excel</h2><p>PDF’den düzenlenebilir tabloya.</p></div>
+<ol class="guide-steps"><li><span class="guide-icon"><svg class="icon"><use href="#i-upload"/></svg></span><div><b>PDF dosyalarını seçin</b><p>Bir veya birden çok belge ekleyin.</p></div></li><li><span class="guide-icon"><svg class="icon"><use href="#i-folder"/></svg></span><div><b>Çıktı konumunu belirleyin</b><p>İsterseniz hedef klasör seçin.</p></div></li><li><span class="guide-icon green"><svg class="icon"><use href="#i-grid"/></svg></span><div><b>Excel’e dönüştürün</b><p>Sonuçları indirin veya klasörünüzde açın.</p></div></li></ol>
+<div class="guide-notice"><svg class="icon"><use href="#i-shield"/></svg><div><b>Gizlilik odaklı</b><p>Belgeleriniz bir sunucuya yüklenmez.</p></div></div>
+<div class="ocr-note"><b>OCR önizleme</b><p>Taranmış ve karmaşık belgelerde dönüşüm reddedilebilir. Çıktıları kaynakla karşılaştırın.</p></div>
+<a id="source" class="project-link" href="https://github.com/rusebound/PDF-to-Excel" rel="noopener noreferrer">Proje ve kullanım bilgileri <svg class="icon"><use href="#i-chevron"/></svg></a>
+</aside></div>
+<section class="feature-section" aria-labelledby="feature-title"><div class="feature-heading"><div><span class="mini-label">TABLOVA İLE</span><h2 id="feature-title">İhtiyacınız olan her şey</h2></div></div>
+<div class="feature-grid">
+<article class="feature"><svg class="icon feature-icon"><use href="#i-lock"/></svg><h3>Yerel işlem</h3><p>Belgeleriniz tarayıcınızda işlenir.</p></article>
+<article class="feature"><svg class="icon feature-icon"><use href="#i-bolt"/></svg><h3>Kurulumsuz kullanım</h3><p>Ek yazılım yüklemeden kullanın.</p></article>
+<article class="feature"><svg class="icon feature-icon green-icon"><use href="#i-grid"/></svg><h3>Düzenlenebilir Excel</h3><p>PDF tablolarını Excel hücrelerine aktarın.</p></article>
+<article class="feature"><svg class="icon feature-icon"><use href="#i-layout"/></svg><h3>Akıllı tablo düzenleme</h3><p>Desteklenen yapı ve veri türlerini korur.</p></article>
+<article class="feature"><svg class="icon feature-icon"><use href="#i-stack"/></svg><h3>Toplu dönüştürme</h3><p>Birden fazla PDF’yi tek işlemde dönüştürün.</p></article>
+<article class="feature"><svg class="icon feature-icon"><use href="#i-folder"/></svg><h3>Esnek dosya yönetimi</h3><p>İndirin veya desteklenen tarayıcıda klasör seçin.</p></article>
+<article class="feature"><svg class="icon feature-icon"><use href="#i-shield"/></svg><h3>Gizlilik odaklı</h3><p>Belge içerikleri cihazınızda kalır.</p></article>
+</div></section>
+<details class="technical" id="technical"><summary><span>Teknik Bilgiler ve Sınırlar</span><svg class="icon"><use href="#i-chevron"/></svg></summary>
+<div class="technical-body" id="technical-notes"><ul id="features"></ul>
+<p>Web sürümü Windows yerel motorunun tüm özelliklerine eşdeğer değildir. Türkçe ve İngilizce OCR önizlemedir; eski, lekeli veya karmaşık taramalar reddedilebilir. Bağımsız güvenlik denetimi tamamlanmamıştır.</p>
+<p>Tarayıcı kaynakları ve Excel biçimi sınırları geçerlidir. Kurumunuz GitHub Pages'i, JavaScript'i, WebAssembly'i veya indirmeleri engelliyorsa araç çalışmayabilir.</p>
+<div class="privacy"><strong>Gizlilik:</strong> Belgeniz sunucuya yüklenmez; işlem yerel bellekte ve gerektiğinde geçici disk alanında yürütülür. Statik motor dosyaları GitHub Pages üzerinden indirilir. Kurum ağ geçidi normal web isteklerini görebilir. Belge yükleme API'si veya telemetri yoktur. Kurumunuzun veri güvenliği ilkelerine uyun.</div>
+<a href="./GIZLILIK_VE_SINIRLAR.md">Ayrıntılı gizlilik ve teknik sınırlar</a></div></details>
+</main>
+<footer><div><strong>Tablova</strong> · DO Belge Araçları</div><span>© 2026 DEMİRHAN ÖZDEMİR · Geliştirilmiş önizleme (11.5)</span></footer>
+<script src="./app.js?v=81e0fae" type="module"></script>
+<script src="./ui.mjs" type="module"></script>
+</body></html>
