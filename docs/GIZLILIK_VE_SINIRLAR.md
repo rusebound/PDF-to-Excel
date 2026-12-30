@@ -7,7 +7,7 @@
 ## Belge güvenliği
 
 - Kullanıcının seçtiği PDF, tarayıcının dosya seçme arayüzü üzerinden yerel olarak okunur. Dönüşüm tarayıcı içindeki bir **Web Worker + Pyodide (Python/WebAssembly)** çalışma ortamında gerçekleştirilir.
-- `pdfplumber 0.11.10`, `pdfminer.six 20260107` ve `openpyxl 3.1.5` portable sürümün kendi Python motoruyla birlikte tarayıcıda çalışır.
+- `pdfplumber 0.11.10`, `pdfminer.six 20260107+tablova.1 (yerel güvenlik yaması)` ve `openpyxl 3.1.5` portable sürümün kendi Python motoruyla birlikte tarayıcıda çalışır.
 - Uygulama kodunda belge yükleyen sunucu API'si, hesap gereksinimi, telemetri veya belge saklama hizmeti bulunmaz. XLSX çıktı yerel indirme ya da kullanıcının açıkça izin verdiği klasöre yazma ile oluşturulur.
 - Python, WebAssembly, motor ve üçüncü taraf paket dosyaları GitHub Pages'in **aynı kaynağından (same-origin)** indirilen statik dosyalardır. Bu, kullanıcının belgeyi GitHub'a yüklediği anlamına gelmez.
 
@@ -21,7 +21,7 @@
 
 ## Yeni Belge Modu
 
-Kısa, metin ağırlıklı resmî belgeler ile birleşik/muhtelif tabloları bulunan formlar belge modu ile XLSX çıktısına aktarılır. Belgede seçilebilir metin varsa `Belge_N` sayfalarında tüm okunabilir metin satırları ve konumları; çizgili tablolar varsa `Tablo_N` sayfalarında düzenlenebilir hücreler oluşturulur. Bu mod karekod, fotoğraf, logo gibi görsel nesneleri ve PDF'nin piksel düzeyinde sayfa görünümünü taşımaz. Taranmış ve seçilebilir metni olmayan belge için eşdeğer OCR desteği sağlanmamıştır.
+Kısa, metin ağırlıklı resmî belgeler ile birleşik/muhtelif tabloları bulunan formlar belge modu ile XLSX çıktısına aktarılır. Belgede seçilebilir metin varsa `Belge_N` sayfalarında tüm okunabilir metin satırları ve konumları; çizgili tablolar varsa `Tablo_N` sayfalarında düzenlenebilir hücreler oluşturulur. Bu mod karekod, fotoğraf, logo gibi görsel nesneleri ve PDF'nin piksel düzeyinde sayfa görünümünü taşımaz. Taranmış belgeler için Türkçe ve İngilizce OCR önizlemesi vardır; masaüstü motoruyla eşdeğerliği veya tüm karmaşık tabloların doğruluğu kanıtlanmamıştır.
 
 ## Dönüşüm doğruluğu
 
@@ -29,7 +29,11 @@ Her PDF için kayıpsız dönüşüm garanti edilmez. Çıktıyı kaynak belgeyl
 
 ### Taranmış PDF / OCR sınırı
 
-Portable masaüstü OCR, yerel Tesseract/PDFium bileşenlerine bağımlıdır ve tarayıcıda eşdeğerliği henüz doğrulanmamıştır. **Taranmış ya da güvenilir tablo çıkarılamayan PDF için web sürümü tahmini Excel üretmez; açık uyarı gösterir.** Bunun için Windows portable sürümü kullanılmalıdır. OCR motorunun farklı bir sonuç üretmesine sessizce izin verilmez.
+Web sürümü yerel Tesseract.js kullanarak desteklenen Türkçe ve İngilizce taranmış tabloları işler. Karmaşık, eski, lekeli ve çizgisiz belgeler güvenilir biçimde çözülemeyebilir. Çıktıları kaynak belgeyle kontrol edin. Bağımsız OCR modelleri deneysel olup üretim akışında etkin değildir.
+
+OPFS desteklenen klasör ve toplu dönüşüm yollarında geçici satır, XML, XLSX ve ZIP dosyaları oluşturulabilir. İşlem sonrası temizleme mekanizması vardır; tarayıcı veya işletim sistemi çökmesi ve kota sorunları için mutlak temizleme garantisi verilmez.
+
+Bu geliştirilmiş önizleme sürümü bağımsız güvenlik denetiminden geçmemiştir. Pdfminer.six için yerel güvenlik yamaları uygulanmıştır; bunlar resmi upstream güvenlik onayı değildir. Kurumsal ve hassas belgeler için kurumunuzun bilgi güvenliği onayı gereklidir.
 
 ## Üçüncü taraf ve kaynak kodu
 

@@ -15,29 +15,28 @@ class ExtractedGrid:
     rows: list[list[str]]
     bbox: tuple[float, float, float, float]
     boundaries: tuple[float, ...]
+    merges: tuple[tuple[int, int, int, int], ...] = ()
+    row_boundaries: tuple[float,...] = ()
 
 
-def is_watermark_char(ch):
-    if ch.get("object_type") != "char":
-        return False
-    mat = ch.get("matrix") or (1, 0, 0, 1, 0, 0)
-    return (len(mat) >= 4 and max(abs(mat[1]), abs(mat[2])) > 0.06
-            and float(ch.get("size", 0)) >= 14)
-
-
-def clean_page(page):
-    removed = sum(is_watermark_char(c) for c in page.chars)
-    if not removed:
-        return page, 0
-    return page.filter(lambda obj: not is_watermark_char(obj)), removed
+from .watermark_evidence import clean_page, explicit_watermark as is_watermark_char, cell_text_with_rotation
+from .clip_evidence import clip_runs, clipped_owner
 
 
 def _lines(chars):
     groups = []
-    for ch in sorted(chars, key=lambda c: (c["top"], c["x0"])):
-        if not ch.get("text", "").strip():
+    # For independently traced clipped runs, use their actual baselines.
+    # The earlier top-of-glyph tolerance mixed nearby clipped text lines.
+    def baseline(ch):
+        m=ch.get("matrix")
+        return -m[5] if m and len(m)==6 else ch["top"]
+    traced=any(ch.get("_clip_line_evidence",False) for ch in chars)
+    metric=baseline if traced else lambda ch:ch["top"]
+    tolerance=.10 if traced else 2.1
+    for ch in sorted(chars,key=lambda c:(metric(c),c["x0"])):
+        if not ch.get("text",""):
             continue
-        if groups and abs(ch["top"] - median(x["top"] for x in groups[-1][:3])) <= 2.1:
+        if groups and abs(metric(ch)-median(metric(x) for x in groups[-1][:3]))<=tolerance:
             groups[-1].append(ch)
         else:
             groups.append([ch])
@@ -45,10 +44,29 @@ def _lines(chars):
 
 
 def _line_text(chars):
+    # PDF producers may use trailing blanks in separate clipped runs as
+    # visual alignment padding. Only collapse run-boundary padding when
+    # every glyph has unique source-run evidence and nonblank extents
+    # do not overlap. Internal spaces remain literal.
+    if chars and all(ch.get("_clip_run_evidence") for ch in chars):
+        runs = defaultdict(list)
+        for ch in chars:
+            runs[ch["_clip_run_evidence"]].append(ch)
+        blocks=[]
+        for items in runs.values():
+            items=sorted(items,key=lambda c:c["x0"])
+            value="".join(c["text"] for c in items)
+            visible=[c for c in items if c["text"].strip()]
+            if visible:
+                blocks.append((min(c["x0"] for c in visible),max(c["x1"] for c in visible),value))
+        blocks.sort()
+        if (len(blocks)>1 and any(v!=v.strip() for _,_,v in blocks)
+                and all(a[1]<=b[0]+.15 for a,b in zip(blocks,blocks[1:]))):
+            return " ".join(v.strip() for _,_,v in blocks)
     result, previous = "", None
     for ch in sorted(chars, key=lambda c: c["x0"]):
         value = ch.get("text", "")
-        if not value.strip():
+        if not value:
             continue
         if previous:
             gap = ch["x0"] - previous["x1"]
@@ -57,38 +75,44 @@ def _line_text(chars):
                 result += " "
         result += value
         previous = ch
-    return re.sub(r"[ \t]+", " ", result).strip()
+    return result.strip()
 
 
-def _cell_text(chars, column):
+def _cell_text_horizontal(chars):
     chunks = [_line_text(x) for x in _lines(chars)]
     chunks = [x for x in chunks if x]
     if not chunks:
         return ""
-    if column == 0 and len(chunks) <= 3 and all(re.fullmatch(r"[A-Za-z0-9]+", x) for x in chunks):
-        return "".join(chunks)
-    if column == 1 and len(chunks) > 1 and len(chunks[-1]) == 1 and chunks[-1].isalpha():
-        chunks[-2] += chunks.pop()
-    lines = [chunks[0]]
-    for chunk in chunks[1:]:
-        if lines[-1].endswith("-") and chunk[0].isalpha():
-            lines[-1] += chunk
-        else:
-            lines.append(chunk)
-    return "\n".join(lines)
+    return "\n".join(chunks)
 
 
-def _grid_axes(table):
-    r = [x for x in table.rows if x.cells and any(c is not None for c in x.cells)]
-    if len(r) < 1:
-        return [], []
-    first = next((x for x in r if all(c is not None for c in x.cells)), None)
-    if first is None:
-        return [], []
-    xs = [c[0] for c in first.cells] + [first.cells[-1][2]]
-    ys = [min(c[1] for c in row.cells if c is not None) for row in r]
-    ys.append(max(c[3] for c in r[-1].cells if c is not None))
-    return xs, ys
+def _cell_text(chars,column):
+    return cell_text_with_rotation(chars,_cell_text_horizontal)
+
+
+def _physical_grid(table):
+    # Use every actual rectangle, not the first complete row.
+    boxes = sorted(set(tuple(c) for c in table.cells))
+    xs = sorted({x for c in boxes for x in (c[0], c[2])})
+    ys = sorted({y for c in boxes for y in (c[1], c[3])})
+    nc, nr = len(xs)-1, len(ys)-1
+    if nc < 1 or nr < 1 or nc > 16384 or nr > 1048576:
+        raise ValueError("Unsupported physical table dimensions")
+    # Sparse ownership keeps covered slots anchored to the true cell.
+    xi, yi = {x:i for i,x in enumerate(xs)}, {y:i for i,y in enumerate(ys)}
+    owners, merges = {}, []
+    for x0,y0,x1,y1 in boxes:
+        r,c,r2,c2 = yi[y0],xi[x0],yi[y1],xi[x1]
+        if r2 <= r or c2 <= c:
+            raise ValueError("Invalid physical cell")
+        for i in range(r,r2):
+            for j in range(c,c2):
+                if (i,j) in owners:
+                    raise ValueError("Overlapping physical cells")
+                owners[i,j] = (r,c)
+        if r2-r > 1 or c2-c > 1:
+            merges.append((r,c,r2-1,c2-1))
+    return xs,ys,owners,tuple(merges)
 
 
 def _overlap(a, b):
@@ -98,38 +122,42 @@ def _overlap(a, b):
     return inter / area if area else 0
 
 
-def find_ruled_tables(page):
-    clean, filtered_count = clean_page(page)
+def find_ruled_tables(page, *, precleaned=False):
+    clean, filtered_count = (page,0) if precleaned else clean_page(page)
     try:
         tables = []
         choices = clean.find_tables(table_settings=SETTINGS)
         choices.sort(key=lambda t: (t.bbox[2]-t.bbox[0])*(t.bbox[3]-t.bbox[1]), reverse=True)
+        evidence = clip_runs(clean) if choices else {}
         for candidate in choices:
-            xs, ys = _grid_axes(candidate)
-            if not xs or len(xs) < 3 or len(xs) > 65:
-                continue
-            if candidate.bbox[2]-candidate.bbox[0] < 150:
-                continue
             if any(_overlap(candidate.bbox, prev.bbox) >= .35 for prev in tables):
-                continue
+                raise ValueError("Overlapping table candidates")
+            xs, ys, owners, merges = _physical_grid(candidate)
+            boxes = {(bisect_right(ys,b[1])-1,bisect_right(xs,b[0])-1):b for b in candidate.cells}
             cell_chars = defaultdict(list)
             left, top, right, bottom = candidate.bbox
             for ch in clean.chars:
                 cx = (ch["x0"]+ch["x1"])/2
                 cy = (ch["top"]+ch["bottom"])/2
-                if not (left < cx < right and top < cy < bottom):
+                if not (left <= cx < right and top <= cy < bottom):
                     continue
                 col = bisect_right(xs, cx)-1
                 row = bisect_right(ys, cy)-1
-                if 0 <= row < len(ys)-1 and 0 <= col < len(xs)-1:
-                    cell_chars[(row, col)].append(ch)
+                anchor = clipped_owner(ch,evidence,xs,ys,owners,boxes) or owners.get((row,col))
+                if anchor is None:
+                    if ch.get("text","").strip():
+                        raise ValueError("Text outside physical cells")
+                    continue
+                if evidence:
+                    from .clip_evidence import glyph_key
+                    hit=evidence.get(glyph_key(ch["matrix"],ch["text"]))
+                    if hit:
+                        ch={**ch,"_clip_line_evidence":True,"_clip_run_evidence":hit}
+                cell_chars[anchor].append(ch)
             rows = [[_cell_text(cell_chars.get((r,c), []), c)
                      for c in range(len(xs)-1)] for r in range(len(ys)-1)]
-            if len(xs) - 1 == 13 and all(not row[-1] for row in rows):
-                rows = [row[:-1] for row in rows]
-                xs = xs[:-1]
             if any(any(value for value in row) for row in rows):
-                tables.append(ExtractedGrid(rows, tuple(candidate.bbox), tuple(xs)))
+                tables.append(ExtractedGrid(rows, tuple(candidate.bbox), tuple(xs), merges, tuple(ys)))
         tables.sort(key=lambda t: (t.bbox[1], t.bbox[0]))
         return tables, filtered_count
     finally:
