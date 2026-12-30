@@ -1,14 +1,17 @@
-# PDF to Excel — Açık PDF Dönüştürücü
+# Tablova — PDF’den Excel’e | Açık PDF Dönüştürücü
 
-**Yayıncı: Demirhan ÖZDEMİR**
+**Yayıncı: Demirhan ÖZDEMİR** · Türkçe · Yerel işlem
 
-**PDF'den Excel'e, doğrudan tarayıcınızda.**
+**[Tablova web uygulamasını aç](https://rusebound.github.io/PDF-to-Excel/)** — PDF tablolarını düzenlenebilir Excel çalışma kitaplarına dönüştürün. Web motoru Aşama 11.5 ile geliştirilmiştir: aralık tabanlı PDF okuma, disk yönetimi, tablo geometrisi, çoklu dosya ve OCR önizlemesi. Yayındaki sürüm GitHub Pages dağıtım durumuna bağlıdır.
 
-PDF tablolarını düzenlenebilir Excel çalışma kitaplarına dönüştürmek için geliştirilmiş, Türkçe ve çevrimdışı çalışan tarayıcı eklentisi. Uzun raporları, çizelgeleri ve çok sayfalı dijital tabloları elle kopyalamak yerine Excel'e aktarın.
+| Sürüm | Kullanım |
+| --- | --- |
+| Web önizlemesi | [Kurulumsuz Tablova](https://rusebound.github.io/PDF-to-Excel/) · [Gizlilik ve teknik sınırlar](docs/GIZLILIK_VE_SINIRLAR.md) |
+| Chromium eklentisi | [Yayımlanan paketler](https://github.com/rusebound/PDF-to-Excel/releases) — aşağıdaki kurulum adımları eklenti içindir |
 
-[**⬇ PDF to Excel — Eklentiyi indir (ZIP)**](https://github.com/rusebound/PDF-to-Excel/releases/latest/download/PDF-to-Excel.zip)
+**Web motorunun sınırları:** Karmaşık taranmış belgeler reddedilebilir; aynı tablonun devamı bazen ayrı Excel sekmelerine ayrılabilir. Her PDF için kayıpsız dönüşüm garantisi yoktur. Çıktıyı kaynakla karşılaştırın.
 
-## Öne çıkan özellikler
+## Eklenti — öne çıkan özellikler
 
 - **Tek dönüştürme motoru:** Sade Türkçe arayüz ve doğrudan XLSX çıktısı.
 - **Gelişmiş tablo analizi:** Metin, çizgi ve sayfa geometrisi üzerinden satır ve sütun algılama.
