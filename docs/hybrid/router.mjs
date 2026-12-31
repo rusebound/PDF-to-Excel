@@ -1,4 +1,4 @@
-import {extractOpenPdf} from "./openpdf-grid.mjs?v=81e0fae-cache.1";
+import {extractOpenPdf} from "./openpdf-grid.mjs?v=stage116-single-sheet.1";
 // Cheap producer hint only controls whether to TRY; it is not proof of validity.
 export function candidateInputBudget(deviceMemory){
  // The candidate is optional; a low-memory device keeps a smaller budget.

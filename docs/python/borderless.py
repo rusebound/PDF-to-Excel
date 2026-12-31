@@ -58,7 +58,7 @@ def _build(lines):
             if abs(point-anchors[c][0])>3:return None
             row[c]=v[4]
         # Single aligned data cell is ambiguous without a physical row.
-        if sum(bool(v) for v in row)<2:return None
+        if not any(row):return None
         rows.append(row)
     # Numeric / code-like evidence on more than one line prevents prose
     # columns from being confidently classified as ordinary tables.
@@ -77,10 +77,16 @@ def find_borderless_tables(page,excluded=()):
     words=[w for w in words if w.get('upright',True) and not any(inside(w,b) for b in excluded)]
     if len(words)<6:return []
     lines=_segments(words);blocks=[];current=[]
-    for line in lines:
-        if len(line[2])<2 or (current and line[0]-current[-1][0]>max(30,2.8*max(line[1],current[-1][1]))):
-            if current:blocks.append(current);current=[]
-        if len(line[2])>=2:current.append(line)
+    for i,line in enumerate(lines):
+        if current and line[0]-current[-1][0]>max(30,2.8*max(line[1],current[-1][1])):
+            blocks.append(current);current=[]
+        if len(line[2])<2:
+            following=i+1<len(lines) and len(lines[i+1][2])>=2 and lines[i+1][0]-line[0]<=max(30,2.8*line[1])
+            structured=bool(line[2] and re.search(r'\d',line[2][0][4]))
+            if current and (following or structured):current.append(line)
+            else:
+                if current:blocks.append(current);current=[]
+        else:current.append(line)
     if current:blocks.append(current)
     return [grid for block in blocks if (grid:=_build(block)) is not None]
 

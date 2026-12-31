@@ -75,14 +75,50 @@ def _separate_streams(page):
     except Exception:
         clean.close();raise
 
+def suspected_overlay_chars(page):
+    from statistics import median
+    ordinary=[float(c.get('size',0)) for c in page.chars if abs(_angle(c))<1 and c.get('text','').strip()]
+    if not ordinary:return []
+    base=median(ordinary)
+    def light(c):
+        color=c.get('non_stroking_color')
+        return (isinstance(color,(list,tuple)) and len(color) in (1,3)
+                and all(isinstance(v,(int,float)) and .60<=v<=.97 for v in color)
+                and max(color)-min(color)<=.05)
+    return [c for c in page.chars if 15<=abs(_angle(c))<=75 and float(c.get('size',0))>=max(24,2.2*base) and light(c)]
+
+
+def _labeled_overlay(page):
+    groups=defaultdict(list)
+    for c in suspected_overlay_chars(page):
+        angle=round(_angle(c),1);theta=math.radians(angle)
+        x,y=c['matrix'][4:6]
+        groups[(angle,round((-x*math.sin(theta)+y*math.cos(theta))/2),c.get('fontname'))].append(c)
+    keys=set()
+    labels={'TASLAK','DRAFT','SAMPLE','\u00d6RNEK','ORNEK','WATERMARK','FILIGRAN','F\u0130L\u0130GRAN'}
+    for (angle,_,font),chars in groups.items():
+        theta=math.radians(angle)
+        def u(c):
+            x,y=c['matrix'][4:6];return x*math.cos(theta)+y*math.sin(theta)
+        ordered=sorted(chars,key=u)
+        value=''.join(c.get('text','') for c in ordered).strip().upper()
+        if value not in labels or len(ordered)<5:continue
+        if any(u(b)-u(a)>max(80,2*float(a.get('size',0))) for a,b in zip(ordered,ordered[1:])):continue
+        keys.update(_fingerprint(c) for c in ordered)
+    return keys
+
+
 def clean_page(page):
     """Keep unproved overlays. Return source view and number of removed glyphs."""
     try:result=_separate_streams(page)
     except (AttributeError,KeyError,ValueError,TypeError,OverflowError):result=None
     if result is not None:return result
     prepare_layout(page)
-    removed=sum(explicit_watermark(ch) for ch in page.chars)
-    if removed:return page.filter(lambda obj:not explicit_watermark(obj)),removed
+    keys=_labeled_overlay(page)
+    def excluded(obj):
+        return explicit_watermark(obj) or (obj.get('object_type')=='char' and _fingerprint(obj) in keys)
+    removed=sum(excluded(ch) for ch in page.chars)
+    if removed:return page.filter(lambda obj:not excluded(obj)),removed
     return page,0
 
 def cell_text_with_rotation(chars,horizontal_reader):

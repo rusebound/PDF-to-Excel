@@ -11,9 +11,29 @@ _DATE=re.compile(r'[0-9]{2}\.[0-9]{2}\.[0-9]{4}')
 _AMOUNT=re.compile(r'(?P<sign>[+-]?)(?P<integer>[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+)(?:,(?P<fraction>[0-9]+))?')
 _CURRENCY=r'(?:\u20ba|TRY|TL)'
 
-def typed(raw):
+_EN_AMOUNT=re.compile(r'(?P<sign>[+-]?)(?P<integer>[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.(?P<fraction>[0-9]+))?')
+_ISO_DATE=re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
+def infer_locale(rows):
+    headers={str(v).strip().casefold() for row in rows[:2] for v in row}
+    en=bool(headers & {'amount','date','price','total','quantity','balance','tax','unit price','description'})
+    tr=bool(headers & {'tutar','tarih','fiyat','toplam','miktar','bakiye','a\u00e7\u0131klama','adet','kdv'})
+    for row in rows:
+        for raw in row:
+            s=str(raw).strip()
+            if re.fullmatch(r'[+-]?\d{1,3}(?:,\d{3})+\.\d+',s) or re.fullmatch(r'[+-]?\d+\.\d{1,2}',s):en=True
+            if re.fullmatch(r'[+-]?\d{1,3}(?:\.\d{3})+,\d+',s) or re.fullmatch(r'[+-]?\d+,\d{1,2}',s):tr=True
+    return 'en' if en and not tr else 'tr' if tr and not en else 'unknown'
+
+def typed(raw,locale='tr'):
     s=str(raw).strip()
     if not s:return None,'empty'
+    if locale=='text':return s,'text'
+    if _ISO_DATE.fullmatch(s):
+        try:
+            d=date.fromisoformat(s)
+            if d>=date(1900,1,1):return d,'date'
+        except ValueError:pass
+        return s,'text'
     if _DATE.fullmatch(s):
         try:
             d=datetime.strptime(s,'%d.%m.%Y').date()
@@ -29,11 +49,17 @@ def typed(raw):
     if post:
         if pre:return s,'text'
         sample=sample[:post.start()].strip()
-    m=_AMOUNT.fullmatch(sample)
+    selected=locale
+    if selected=='unknown':
+        if re.fullmatch(r'[+-]?\d{1,3}[.,]\d{3}',sample):return s,'text'
+        trm=_AMOUNT.fullmatch(sample);enm=_EN_AMOUNT.fullmatch(sample)
+        if trm and enm and ('.' in sample or ',' in sample):return s,'text'
+        selected='en' if enm and not trm else 'tr'
+    m=(_EN_AMOUNT if selected=='en' else _AMOUNT).fullmatch(sample)
     if not m:return s,'text'
     sign,integer,fraction=m.group('sign','integer','fraction')
     if parens and sign:return s,'text'
-    integer=re.sub(r'[. \u00a0\u202f]','',integer)
+    integer=integer.replace(',','') if selected=='en' else re.sub(r'[. \u00a0\u202f]','',integer)
     if len(integer)>1 and integer.startswith('0'):return s,'text'
     if len(integer)>15 or len(fraction or '')>15:return s,'text'
     if len((integer+(fraction or '')).lstrip('0').rstrip('0'))>15:return s,'text'
@@ -48,8 +74,10 @@ def typed(raw):
         return value,'number'
     except (InvalidOperation,ValueError,OverflowError):return s,'text'
 
-def number_format(raw):
-    m=re.search(r',([0-9]+)',str(raw))
+def number_format(raw,locale='tr'):
+    s=str(raw)
+    if locale=='unknown':locale='en' if _EN_AMOUNT.fullmatch(s) and not _AMOUNT.fullmatch(s) else 'tr'
+    m=re.search(r'\.([0-9]+)$' if locale=='en' else r',([0-9]+)',s)
     return '#,##0.'+'0'*max(2,len(m.group(1))) if m else '#,##0.########'
 
 def verify_table_workbook(probe,path,tables,max_rows,check_cancel):
@@ -66,10 +94,11 @@ def verify_table_workbook(probe,path,tables,max_rows,check_cancel):
                 for idx,row in enumerate(ws.iter_rows(min_row=1,max_row=end-start,max_col=width)):
                     if idx%200==0:check_cancel()
                     for c,raw in zip(row,tab.rows[start+idx]):
-                        expected,kind=typed(raw);actual=c.value
+                        locale=tab.locale_at(start+idx) if hasattr(tab,'locale_at') else 'tr'
+                        expected,kind=typed(raw,locale);actual=c.value
                         if kind=='empty':ok=actual is None
                         elif kind=='date':ok=(isinstance(actual,datetime) and actual.date()==expected and actual.time()==datetime.min.time() and c.data_type=='d' and c.number_format=='DD.MM.YYYY')
-                        elif kind=='number':ok=(type(actual) in (int,float) and Decimal(str(actual))==Decimal(str(expected)) and c.data_type=='n' and c.number_format==number_format(raw))
+                        elif kind=='number':ok=(type(actual) in (int,float) and Decimal(str(actual))==Decimal(str(expected)) and c.data_type=='n' and c.number_format==number_format(raw,locale))
                         else:ok=(actual==expected and c.data_type=='s')
                         if not ok:raise ValueError(f'cell readback mismatch: sheet {si}, row {idx+1}, col {getattr(c,"column","?")}')
                 wanted=set()

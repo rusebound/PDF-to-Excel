@@ -55,6 +55,13 @@ class TableData:
     merges: tuple[tuple[int,int,int,int], ...] = ()
     page_size: tuple[float,float] | None = None
     row_boundaries: tuple[float,...] = ()
+    header_rows: frozenset = frozenset()
+    locale_ranges: tuple = ()
+    def locale_at(self,index):
+        from bisect import bisect_right
+        if not self.locale_ranges:return "tr"
+        i=bisect_right(self.locale_ranges,(index,chr(0x10ffff)))-1
+        return self.locale_ranges[i][1] if i>=0 else "text"
 
 
 @dataclass
@@ -122,7 +129,7 @@ def _native_tables(page, page_number: int, *, precleaned=False) -> list[TableDat
     clean, _ = (page,0) if precleaned else clean_page(page)
     try:
         aligned = find_borderless_tables(clean)
-        if covers_page(clean,aligned):
+        if aligned:
             return [TableData(page_number,g.rows,"digital/aligned",g.bbox,g.boundaries,g.merges,(page.width,page.height),g.row_boundaries) for g in aligned]
         candidates = clean.find_tables(table_settings={
             "vertical_strategy": "text", "horizontal_strategy": "text",
@@ -281,7 +288,8 @@ def _same_geometry(a: TableData, b: TableData) -> bool:
     # Only matching physical column coordinates support joining.
     return bool(a.boundaries and b.boundaries and
                 len(a.boundaries)==len(b.boundaries) and
-                all(abs(x-y)<=1.5 for x,y in zip(a.boundaries,b.boundaries)))
+                abs(a.boundaries[0]-b.boundaries[0])<=6 and
+                all(abs((x-a.boundaries[0])-(y-b.boundaries[0]))<=1.5 for x,y in zip(a.boundaries,b.boundaries)))
 
 
 def _cell_kind(v: str) -> str:
@@ -298,7 +306,8 @@ def _cell_kind(v: str) -> str:
 def _data_anchors(rows):
     # Infer structured columns from actual values, not column names/numbers.
     sample=rows[:65]
-    if len(sample)<3: return {}
+    while sample and all(_cell_kind(v) in {"","text"} for v in sample[0]):sample=sample[1:]
+    if len(sample)<2: return {}
     out={}
     for c in range(len(sample[0])):
         vals=[_cell_kind(row[c]) for row in sample if row[c]]
@@ -340,51 +349,104 @@ def _headerless_continuation(prev,item,anchors=None):
 
 
 
+def _repeated_prefix(prev,item):
+    if not prev.rows or not item.rows:return 0
+    limit=min(4,len(prev.rows)-1,len(item.rows)-1)
+    if limit<1:return 0
+    if any(r==0 for r,c,r2,c2 in (*prev.merges,*item.merges)):
+        for n in range(limit,1,-1):
+            a=tuple(m for m in prev.merges if m[0]<n)
+            b=tuple(m for m in item.merges if m[0]<n)
+            if a!=b or not a or any(m[2]>=n for m in a):continue
+            if all(prev.rows[k]==item.rows[k] and all(_cell_kind(v) in {"","text"} for v in item.rows[k]) for k in range(n)):return n
+        return 0
+    if not all(_cell_kind(v) in {"","text"} for v in item.rows[0]):return 0
+    if _header_equal(prev.rows[0],item.rows[0]):return 1
+    if _same_page_layout(prev,item) and _partial_repeated_header(prev.rows[0],item.rows[0]):return 1
+    return 0
+
+
 def _join_continuations(tables: list[TableData], row_arena=None) -> list[TableData]:
-    results: list[TableData] = []
-    page_counts = Counter(t.page for t in tables)
+    results=[]
+    page_counts=Counter(t.page for t in tables)
     profile={}
     for index,item in enumerate(tables):
-        if not item.rows:
-            continue
-        prev = results[-1] if results else None
-        if (prev and not prev.method.startswith("ocr/") and not item.method.startswith("ocr/") and prev.page+1==item.page and page_counts[prev.page]==1
-                and page_counts[item.page]==1 and _same_geometry(prev,item)):
-            repeated = ((_header_equal(prev.rows[0],item.rows[0]) or (_same_page_layout(prev,item) and _partial_repeated_header(prev.rows[0],item.rows[0])))
-                        and not any(r==0 for r,c,r2,c2 in (*prev.merges,*item.merges))
-                        and all(_cell_kind(v) in {"","text"} for v in item.rows[0]))
-            continuation = not repeated and _headerless_continuation(prev,item,profile)
-            # An isolated variant page may still belong to a proven sequence.
-            # Keep every row; bridge only with matching physical layout,
-            # data evidence on the variant page and a confirmed next page.
-            if not repeated and not continuation and index+1<len(tables):
-                nxt=tables[index+1]
-                anchors=profile
-                first=item.rows[0]
-                row_has_anchor=any(_cell_kind(first[c])==kind for c,kind in anchors.items())
-                continuation=(len(anchors)>=2 and row_has_anchor
-                              and _same_page_layout(prev,item)
+        if not item.rows:continue
+        prev=results[-1] if results else None
+        if (prev and not prev.method.startswith(("ocr/","document/")) and not item.method.startswith(("ocr/","document/"))
+                and prev.page+1==item.page and page_counts[prev.page]==1 and page_counts[item.page]==1
+                and _same_geometry(prev,item)):
+            skip=_repeated_prefix(prev,item)
+            continuation=not skip and _headerless_continuation(prev,item,profile)
+            if not skip and not continuation and index+1<len(tables):
+                nxt=tables[index+1];first=item.rows[0]
+                row_has_anchor=any(c<len(first) and _cell_kind(first[c])==kind for c,kind in profile.items())
+                continuation=(len(profile)>=2 and row_has_anchor and _same_page_layout(prev,item)
                               and nxt.page==item.page+1 and page_counts[nxt.page]==1
                               and _headerless_continuation(prev,nxt,profile))
-            if repeated or continuation:
-                skip=1 if repeated else 0
+            if skip or continuation:
                 offset=len(prev.rows)-skip
                 if row_arena is not None:prev.rows.extend_from(item.rows,skip)
                 else:prev.rows.extend(item.rows[skip:])
-                prev.merges += tuple((r+offset,c,r2+offset,c2) for r,c,r2,c2 in item.merges)
+                prev.merges+=tuple((r+offset,c,r2+offset,c2) for r,c,r2,c2 in item.merges if r>=skip)
                 prev.page=item.page
-                if len(profile)<2: profile=_data_anchors(prev.rows)
+                if len(profile)<2:profile=_data_anchors(prev.rows)
                 continue
-        results.append(TableData(item.page,row_arena.rows(item.rows) if row_arena else [list(r) for r in item.rows],item.method,
-                                 item.bbox,item.boundaries,item.merges,item.page_size))
+        results.append(TableData(item.page,row_arena.rows(item.rows) if row_arena else [list(r) for r in item.rows],
+                                 item.method,item.bbox,item.boundaries,item.merges,item.page_size,item.row_boundaries))
         profile=_data_anchors(item.rows)
     return results
 
 
-def _set_cell(cell, raw: str) -> None:
+def _page_blocks(page,tables,number):
+    boxes=[t.bbox for t in tables if t.bbox]
+    def outside(obj):
+        if obj.get("object_type")!="char":return True
+        x=(obj["x0"]+obj["x1"])/2;y=(obj["top"]+obj["bottom"])/2
+        return not any(a<=x<=c and b<=y<=d for a,b,c,d in boxes)
+    filtered=page.filter(outside)
+    try:
+        blocks=list(tables)
+        for line in filtered.extract_text_lines():
+            value=_clean(line.get("text",""))
+            if not value:continue
+            if len(value)>32767:raise ConversionError("Source text exceeds Excel cell limit")
+            blocks.append(TableData(number,[[value]],"document/text",(line["x0"],line["top"],line["x1"],line["bottom"])))
+        return sorted(blocks,key=lambda t:((t.bbox or (0,0,0,0))[1],(t.bbox or (0,0,0,0))[0]))
+    finally:filtered.close()
+
+
+def _pack_single_sheet(tables,row_arena=None):
+    from .value_validation import infer_locale
+    width=max(len(t.rows[0]) for t in tables if t.rows)
+    total=sum(len(t.rows) for t in tables)+max(0,len(tables)-1)
+    if total>MAX_ROWS:raise ConversionError("Single worksheet exceeds Excel row limit; no workbook generated.")
+    if width>MAX_COLS:raise ConversionError("Excel column limit exceeded")
+    ranges=[];headers=set();merges=[];pos=0
+    def rows():
+        nonlocal pos
+        for i,t in enumerate(tables):
+            if i:
+                ranges.append((pos,"text"));pos+=1
+                yield [""]*width
+            locale="text" if t.method.startswith("document/") else infer_locale(t.rows[:65])
+            ranges.append((pos,locale))
+            if not t.method.startswith("document/"):headers.add(pos)
+            merges.extend((r+pos,c,r2+pos,c2) for r,c,r2,c2 in t.merges)
+            for row in t.rows:
+                if len(row)>width:raise ConversionError("Invalid table column geometry")
+                pos+=1
+                yield list(row)+[""]*(width-len(row))
+    packed=row_arena.rows(rows()) if row_arena is not None else list(rows())
+    bounds=tables[0].boundaries if len(tables)==1 else ()
+    return TableData(tables[0].page,packed,"document/packed",boundaries=bounds,merges=tuple(merges),
+                     locale_ranges=tuple(ranges),header_rows=frozenset(headers))
+
+
+def _set_cell(cell, raw: str, locale="tr") -> None:
     if len(str(raw)) > 32767:
         raise ConversionError("Excel cell character limit exceeded")
-    value, kind = _typed(raw)
+    value, kind = _typed(raw,locale)
     if kind == "empty":
         return
     if kind == "date":
@@ -393,7 +455,7 @@ def _set_cell(cell, raw: str) -> None:
         return
     if kind == "number":
         cell.value = value
-        cell.number_format = number_format(raw)
+        cell.number_format = number_format(raw,locale)
         return
     # openpyxl interprets a leading '=' as an executable formula.
     cell.value = value
@@ -450,7 +512,7 @@ def _write_workbook(tables: list[TableData], output: Path, stop: Event | None, *
                         count=min(MAX_ROWS,len(tab.rows)-index)
                         dimension=f"A1:{get_column_letter(len(data))}{count}"
                         current_sheet.calculate_dimension=lambda dim=dimension:dim
-                        if count>1:current_sheet.auto_filter.ref=dimension
+                        if count>1 and len(tab.header_rows)<=1:current_sheet.auto_filter.ref=dimension
                     current_sheet.freeze_panes = "A2"
                     current_sheet.sheet_view.showGridLines = False
                     for col, width in enumerate(default_widths, 1):
@@ -462,7 +524,7 @@ def _write_workbook(tables: list[TableData], output: Path, stop: Event | None, *
                 stream_row=[]
                 for col, raw in enumerate(data, 1):
                     cell = WriteOnlyCell(current_sheet) if streaming else current_sheet.cell(sheet_row, col)
-                    _set_cell(cell, raw)
+                    _set_cell(cell, raw, tab.locale_at(index))
                     if re.fullmatch(r"#{2,}", str(raw).strip()):
                         cell.fill = masked_fill
                     cell.alignment = regular_alignment
@@ -471,7 +533,7 @@ def _write_workbook(tables: list[TableData], output: Path, stop: Event | None, *
                     lines_needed = sum(max(1, math.ceil(len(line) / max(8, col_width - 4)))
                                        for line in lines)
                     needed_lines = max(needed_lines, lines_needed)
-                    if sheet_row == 1:
+                    if (index in tab.header_rows if tab.locale_ranges else sheet_row == 1):
                         cell.font = header_font
                         cell.fill = header_fill
                         cell.alignment = header_alignment
@@ -491,7 +553,7 @@ def _write_workbook(tables: list[TableData], output: Path, stop: Event | None, *
                 sheet_parts[r//MAX_ROWS].merge_cells(start_row=r%MAX_ROWS+1,start_column=c+1,
                                                        end_row=r2%MAX_ROWS+1,end_column=c2+1)
             for part in sheet_parts:
-                if not streaming and part.max_row>1 and not part.merged_cells.ranges:
+                if not streaming and part.max_row>1 and not part.merged_cells.ranges and len(tab.header_rows)<=1:
                     part.auto_filter.ref=part.dimensions
         if not wb.worksheets:
             raise ConversionError("Excel'e aktarılabilecek tablo bulunamadı.")
@@ -626,6 +688,9 @@ def convert_pdf(
                     page, removed = clean_page(source_page)
                     if removed:
                         watermark_pages += 1
+                    from .watermark_evidence import suspected_overlay_chars
+                    if suspected_overlay_chars(page):
+                        warnings.append(f'Sayfa {pi+1}: supheli egik acik renkli yazilar korundu; filigran olasiligini kontrol edin.')
                     if browser_ocr and page.images:
                         from .scan_validation import raster_coverage
                         visible_chars=sum(bool(c.get("text","").strip()) for c in page.chars)
@@ -643,11 +708,6 @@ def convert_pdf(
                         table=validated_scan_table(ocr_payload[key],pi+1,page.width,page.height)
                         retain([TableData(pi+1,table["rows"],"ocr/verified-grid",merges=table["merges"])])
                         used_ocr.add(key);ocr_pages+=1
-                        continue
-                    if document_mode:
-                        document_pages.append(collect_document_page(page, pi + 1, precleaned=True))
-                        if progress:
-                            progress(pi + 1, pages + 1, f"Belge sayfası {pi + 1}/{pages} okundu")
                         continue
                     try:
                         results = _native_tables(page, pi + 1, precleaned=True) if page.chars else []
@@ -675,7 +735,10 @@ def convert_pdf(
                         key="verified_pages" if ok else "fallback_pages"
                         metrics[key]+=1
                         metrics["reasons"][reason]=metrics["reasons"].get(reason,0)+1
-                    retain(results)
+                    blocks=_page_blocks(page,results,pi+1) if page.chars and not any(t.method.startswith("ocr/") for t in results) else results
+                    if any(t.method=="document/text" for t in blocks):
+                        warnings.append(f"Sayfa {pi+1}: tablo disindaki metinler ayni Excel sayfasinda korundu.")
+                    retain(blocks)
                 finally:
                     if page is not source_page:
                         page.close()
@@ -697,6 +760,8 @@ def convert_pdf(
         raise ConversionError("OCR: unexpected scan page payload.")
     if browser_ocr and ocr_pages and warnings:
         raise ConversionError("OCR: one or more digital pages could not be verified; no workbook generated.")
+    if watermark_pages:
+        warnings.append(f"{watermark_pages} sayfada kanitli filigran karakterleri ayristirildi.")
     if metrics["fallback_pages"]:
         warnings.append(f"Koordinat motoru {metrics['fallback_pages']} sayfada bağımsız hücre doğrulamasını geçemedi; mevcut Python çıktısı korundu. Bu sayfalardaki farklılıkların kaynağı ayrıca incelenmelidir.")
     masked_amount_cells = sum(
@@ -709,7 +774,9 @@ def convert_pdf(
             f"Kaynak PDF'de {masked_amount_cells} tutar hücresi okunabilir sayı yerine "
             "###### içeriyor; bu hücreler Excel'de sarı işaretlendi."
         )
-    tables = _join_continuations(raw_tables,row_arena) if not document_pages else []
+    tables = _join_continuations(raw_tables,row_arena)
+    logical_table_count=sum(not t.method.startswith("document/") for t in tables)
+    if tables:tables=[_pack_single_sheet(tables,row_arena)]
     if not tables and not document_pages:
         raise ConversionError("PDF içinde güvenilir şekilde çıkarılabilen tablo bulunamadı. " +
                               (" ".join(warnings[:2]) if warnings else ""))
@@ -735,7 +802,7 @@ def convert_pdf(
             progress(pages + 1, pages + 1, "Tamamlandı")
         if document_pages:
             warnings.append("Belge düzeni: metinler sayfa sırasıyla, çizgili tablolar ayrı Excel sayfalarında aktarıldı. QR ve görseller Excel'e aktarılmaz.")
-        return ConversionResult(wanted, pages, len(tables) + sum(len(p.tables) for p in document_pages), row_count, ocr_pages, warnings, watermark_pages)
+        return ConversionResult(wanted, pages, logical_table_count, row_count, ocr_pages, warnings, watermark_pages)
     staging: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(prefix=".tablova-", suffix=".xlsx",
@@ -753,7 +820,7 @@ def convert_pdf(
             progress(pages + 1, pages + 1, "Tamamlandı")
         if document_pages:
             warnings.append("Belge düzeni: metinler sayfa sırasıyla, çizgili tablolar ayrı Excel sayfalarında aktarıldı. QR ve görseller Excel'e aktarılmaz.")
-        return ConversionResult(final, pages, len(tables) + sum(len(p.tables) for p in document_pages), row_count, ocr_pages, warnings, watermark_pages)
+        return ConversionResult(final, pages, logical_table_count, row_count, ocr_pages, warnings, watermark_pages)
     finally:
         if staging is not None:
             staging.unlink(missing_ok=True)

@@ -19,9 +19,9 @@
 - Çalışma ortamı ilk yüklemede yaklaşık onlarca MB statik dosya indirir; belge dışarı çıkmaz.
 - Dönüştürme RAM/CPU tüketir; sayfa sayısı için yapay sınır yoktur fakat sınırsız bellek yoktur. Excel çalışma sayfası başına en fazla 1.048.576 satır ve 16.384 sütun destekler.
 
-## Yeni Belge Modu
+## Tek Excel çalışma sayfası
 
-Kısa, metin ağırlıklı resmî belgeler ile birleşik/muhtelif tabloları bulunan formlar belge modu ile XLSX çıktısına aktarılır. Belgede seçilebilir metin varsa `Belge_N` sayfalarında tüm okunabilir metin satırları ve konumları; çizgili tablolar varsa `Tablo_N` sayfalarında düzenlenebilir hücreler oluşturulur. Bu mod karekod, fotoğraf, logo gibi görsel nesneleri ve PDF'nin piksel düzeyinde sayfa görünümünü taşımaz. Taranmış belgeler için Türkçe ve İngilizce OCR önizlemesi vardır; masaüstü motoruyla eşdeğerliği veya tüm karmaşık tabloların doğruluğu kanıtlanmamıştır.
+Her PDF, tek bir Excel çalışma sayfasına aktarılır. Bağımsız tablolar ve tablo dışındaki seçilebilir metinler sayfa sırasıyla korunur; tablolar boş satırlarla ayrılır. Kanıtlanmış devam tablolarının yinelenen başlıkları birleştirilir. Excel satır veya sütun sınırı aşılırsa dosya üretilmez. Belirsiz sayısal biçimler metin olarak korunabilir. QR, fotoğraf ve logo gibi görsel nesneler aktarılmaz. Taranmış belgelerde OCR önizleme sınırları geçerlidir.
 
 ## Dönüşüm doğruluğu
 
