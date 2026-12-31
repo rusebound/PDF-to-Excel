@@ -1,6 +1,6 @@
 // Strict fast path for OpenPDF's rectangular vector tables. No network, OCR or hard-coded column count.
 // Unsupported PDF structures return null so the existing PDF.js engine remains the fallback.
-import {physicalGrids,fillPhysicalGrids} from "./physical-grid.mjs";
+import {physicalGrids,fillPhysicalGrids} from "./physical-grid.mjs?v=81e0fae-cache.1";
 const fail=m=>{throw new Error(m);};
 const dec=new TextDecoder('latin1'), text=b=>dec.decode(b), need=(v,m)=>v??fail(m);
 const nums=s=>s.trim().split(/\s+/).map(Number), ref=(s,k)=>+need(s.match(new RegExp('/'+k+'\\s+(\\d+)\\s+0\\s+R\\b')),'reference '+k)[1];

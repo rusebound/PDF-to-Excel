@@ -1,6 +1,6 @@
 // Presentation only. The existing app module runs once and owns all events,
 // conversion state, file handling, progress and downloads.
-import "./app.js?v=81e0fae";
+import "./app.js?v=81e0fae-cache.1";
 const id=name=>document.getElementById(name);
 const copy=(name,value)=>{const el=id(name);if(el)el.textContent=value;};
 copy("hero-subtitle","PDF tablolarınızı düzenlenebilir Excel dosyalarına dönüştürün. Kurulum gerektirmez, dosyalarınız cihazınızda işlenir.");

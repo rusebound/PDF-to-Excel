@@ -190,7 +190,7 @@ async function recognizeBorderless(canvas,worker,signal,progress){
  // Never reinterpret a damaged or faint ruled table as borderless.
  const axes=detectGrid(pixels,w,h,{threshold:245,longRuns:true,axesOnly:true});
  if(axes.xb.length||axes.yb.length)fail("physical rules conflict with borderless OCR");
- const {borderlessGeometry,assertInkOwnership}=await import("./borderless-grid.mjs");
+ const {borderlessGeometry,assertInkOwnership}=await import("./borderless-grid.mjs?v=81e0fae-cache.1");
  const data=(await worker.recognize(canvas,{}, {text:true,blocks:true})).data;
  check(signal);
  const words=(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).flatMap(l=>l.words||[])));
@@ -227,7 +227,7 @@ export async function recognizeGrid(canvas,worker,signal,progress=()=>{}){
  try{return await recognizeGridUpright(canvas,worker,signal,progress);}
  catch(original){
   check(signal);
-  const {probeOrientation,rotateQuarter}=await import("./scan-regions.mjs");
+  const {probeOrientation,rotateQuarter}=await import("./scan-regions.mjs?v=81e0fae-cache.1");
   let probe;
   try{probe=await probeOrientation(canvas,worker,()=>check(signal));}catch(e){check(signal);throw original;}
   const best=probe.chosen;

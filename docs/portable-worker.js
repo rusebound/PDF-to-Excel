@@ -6,6 +6,38 @@ let python=null;
 let occupied=false;
 const send=(type,details={})=>self.postMessage({type,...details});
 const base=new URL("./",self.location.href);
+// Version and verify first-party Python modules before importing them.
+const PYTHON_SOURCE_SHA256=Object.freeze({
+  "__init__.py": "d0549eb8f473455fc1aa598e400a1d22ebfe4ae04ffb1779a3485cf76c113e35",
+  "watermark_evidence.py": "74e17b7e4c88d0d02354f4b5ed1c4fde34df818a34561ab6fc724520bdfd226d",
+  "clip_evidence.py": "2f4a796139b8b2aa5717c98b04137055e703738640a7445a0421d5702fd3da20",
+  "value_validation.py": "108462c081ff74268bc2690e98957ad421991459f1b5cce3b7d210006d3df80a",
+  "disk_workbook.py": "b802090cee02bd9fff5e65dc55e04f3507e82957b974b7989666e2eeb1b0121d",
+  "disk_xml.py": "8e3d027a1fbc4d7fcd16d9558e0c4e8a85a1b3213fe76fb80679d1eb69d069e9",
+  "disk_rows.py": "abe5ae0a8413f207ef978d3c6a3cd1bbd6e6785d2eb0d351e7d8250646b020d7",
+  "page_cache.py": "9211c12c63dbe48968f2c6104ad2fb14fee5497938f4517882b527d522058586",
+  "scan_validation.py": "e4e203b448ba8c9824bbbce7da1fa0266141d5f360779c7a80185e08b691aa6b",
+  "hybrid_verify.py": "1f4ce37ab4abbdd8fc739c56e649e681043c4d420c425b9aea624f2875f570be",
+  "table_geometry.py": "35b64c53e4e25436580151cbd91aa5a475c7cf29b035ee35bca4f76606d8cc03",
+  "borderless.py": "0c597867cc1be75049d50e951c40b4f0a1dcc7ecf0b5d3af9d92657ad2ffc6f3",
+  "semantic_fields.py": "30176f1ed36d68790a3b644117842da936c40df245418604069beff3b4c0c1a0",
+  "semantic_tables.py": "8120683e46ce96bd4e08e73b43fdd342a4a3e8a05a36583b6b2aaf5452d6e6c4",
+  "document_layout.py": "fd1f398e6b5e2ecc9cff570ca10d9abcb762fc78dfd45b259faeaf5818d32f59",
+  "engine.py": "7d750159a9faf63b661a1b05e86ae17a8e65d540da2dae820cbc20873ed6a3fd"
+});
+async function loadPythonSource(filename){
+ const expected=PYTHON_SOURCE_SHA256[filename];
+ if(!expected)throw new Error("Unknown Python source: "+filename);
+ const url=new URL("./python/"+filename,base);
+ url.searchParams.set("v",expected);
+ const response=await fetch(url,{cache:"no-store"});
+ if(!response.ok)throw new Error("Python source unavailable: "+filename);
+ const source=new TextDecoder("utf-8",{fatal:true}).decode(await response.arrayBuffer()).replace(/\r\n/g,"\n");
+ const bytes=new TextEncoder().encode(source);
+ const actual=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+ if(actual!==expected)throw new Error("Motor surumu uyusmuyor: "+filename+". Sayfayi yenileyip tekrar deneyin.");
+ return bytes;
+}
 
 async function initialize(){
  if(runtimePromise)return runtimePromise;
@@ -27,10 +59,8 @@ async function initialize(){
       send("progress",{phase:"boot",current:i+1,total:files.length,message:"Portable motor hazırlanıyor ("+(i+1)+"/"+files.length+")"});
    }
    python.FS.mkdirTree("/app/tablova");
-   for(const filename of ["__init__.py","watermark_evidence.py","clip_evidence.py","value_validation.py","disk_workbook.py","disk_xml.py","disk_rows.py","page_cache.py","scan_validation.py","hybrid_verify.py","table_geometry.py","borderless.py","semantic_fields.py","semantic_tables.py","document_layout.py","engine.py"]){
-     const response=await fetch(new URL("./python/"+filename,base),{cache:"force-cache"});
-     if(!response.ok)throw new Error("Yerel Python kaynakları okunamadı: "+filename);
-     const bytes=new Uint8Array(await response.arrayBuffer());
+   for(const filename of Object.keys(PYTHON_SOURCE_SHA256)){
+     const bytes=await loadPythonSource(filename);
      python.FS.writeFile("/app/tablova/"+filename,bytes);
    }
    python.globals.set("report_progress",(current,total,message)=>{
@@ -81,7 +111,7 @@ async function convert(bytes,file,ocrPayload=null,outputHandle=null){
        inputPath="/tmp/tablova-source/input.pdf";
        inputMode="blob-range";
        try{
-        const {attachRangeCache}=await import(new URL("./input-range-cache.mjs",base).href);
+        const {attachRangeCache}=await import(new URL("./input-range-cache.mjs?v=81e0fae-cache.1",base).href);
         rangeCache=attachRangeCache(python.FS,inputPath,file);
        }catch{}
 
@@ -94,7 +124,7 @@ async function convert(bytes,file,ocrPayload=null,outputHandle=null){
    if(!Number.isSafeInteger(size)||size<=0)throw new Error("Invalid PDF size");
    if(inputMode==="memory"&&size>512*1024*1024)throw new Error("Memory input budget exceeded; use a browser with local range file access.");
    let router=null;
-   try{router=await import(new URL("./hybrid/router.mjs",base).href)}catch{}
+   try{router=await import(new URL("./hybrid/router.mjs?v=81e0fae-cache.1",base).href)}catch{}
    const budget=router?router.candidateInputBudget(globalThis.navigator?.deviceMemory):0;
    if(isFile){
      // Read the small trailer first. Non-OpenPDF input never needs a full JS copy.
@@ -119,7 +149,7 @@ async function convert(bytes,file,ocrPayload=null,outputHandle=null){
    prepared.candidate=null;
    if(outputHandle){
      try{
-       const {openDiskWorkbook}=await import(new URL("./output-spool.mjs",base).href);
+       const {openDiskWorkbook}=await import(new URL("./output-spool.mjs?v=81e0fae-cache.1",base).href);
        disk=await openDiskWorkbook(outputHandle);
        const root=await navigator.storage.getDirectory();
        const dir=await root.getDirectoryHandle("tablova-output-spool");

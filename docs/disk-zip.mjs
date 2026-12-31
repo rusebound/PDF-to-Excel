@@ -59,7 +59,7 @@ export class StoredZip{
  async abort(){if(this.state==="closed")return;this.state="failed";await this.sink.abort();}
 }
 export async function openBatchZip(){
- const {createSpool,releaseSpool}=await import("./output-spool.mjs");
+ const {createSpool,releaseSpool}=await import("./output-spool.mjs?v=81e0fae-cache.1");
  const spool=await createSpool("zip");if(!spool)return null;
  try{
   const writer=new StoredZip(await spool.handle.createWritable({keepExistingData:false}));
