@@ -45,3 +45,6 @@ progress::-webkit-progress-value{background:linear-gradient(90deg,#c76845,#b8457
 body:has(#cancel:not(:disabled)) .progress-wrap:has(progress[value="0"]):after{background:linear-gradient(90deg,#c76845,#b84570)}
 .conversion-art{filter:drop-shadow(0 8px 16px #a8615d13)}
 @media(prefers-reduced-motion:reduce){.conversion-art{filter:none}}
+
+/* Public usage information; conversion layout remains unchanged. */
+.seo-content{margin-top:28px;padding:24px;background:var(--paper);border:1px solid var(--border);border-radius:18px;overflow-wrap:anywhere}.seo-content h2{margin:0 0 12px}.seo-content h2:not(:first-child){margin-top:26px}.seo-content h3{font-size:15px;margin:18px 0 6px}.seo-content p{font-size:14px;line-height:1.7;margin:0 0 10px;color:#65515a}.seo-faq h3{padding-top:12px;border-top:1px solid var(--border)}.seo-links{margin-top:20px!important}.seo-links a{text-decoration:underline;text-underline-offset:3px}@media(max-width:680px){.seo-content{padding:17px}.seo-content p{font-size:13px}}

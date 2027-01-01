@@ -1,6 +1,6 @@
-# Tablova — PDF’den Excel’e | Açık PDF Dönüştürücü
+# Tablova — Ücretsiz PDF Excel Dönüştürücü (PDF to Excel)
 
-**Yayıncı: Demirhan ÖZDEMİR** · Türkçe · Yerel işlem
+**Yayıncı: Demirhan ÖZDEMİR** · Ücretsiz · Türkçe · Kurulumsuz web uygulaması · Yerel işlem
 
 **[Tablova web uygulamasını aç](https://rusebound.github.io/PDF-to-Excel/)** — PDF tablolarını düzenlenebilir Excel çalışma kitaplarına dönüştürün. Web motoru Aşama 11.7 ile geliştirilmiştir: aralık tabanlı PDF okuma, disk yönetimi, tablo geometrisi, çoklu dosya ve OCR önizlemesi. Yayındaki sürüm GitHub Pages dağıtım durumuna bağlıdır.
 
@@ -65,6 +65,6 @@ Manifest V3, JavaScript, PDF.js ve yerel XLSX üretim bileşenleri. Üçüncü t
 
 ## Önceki projeler
 
-Önceki Tablova masaüstü ve web çalışmaları korunmuştur. [Web uygulaması](https://rusebound.github.io/PDF-to-Excel/) · [Önceki proje açıklaması](https://github.com/rusebound/PDF-to-Excel/blob/6102f04802887fd24f881ee7882ab570045c9748/README.md).
+Önceki Tablova masaüstü ve web çalışmaları korunmuştur. [Web uygulaması](https://rusebound.github.io/PDF-to-Excel/) · [Yayımlanan sürümler](https://github.com/rusebound/PDF-to-Excel/releases).
 
 **Açık PDF Dönüştürücü — Güçlü tablo analizi, kolay kullanım, yerel işlem.**
