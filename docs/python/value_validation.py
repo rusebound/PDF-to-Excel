@@ -50,6 +50,11 @@ def typed(raw,locale='tr'):
         if pre:return s,'text'
         sample=sample[:post.start()].strip()
     selected=locale
+    if selected.startswith("auto:"):
+        trm=_AMOUNT.fullmatch(sample);enm=_EN_AMOUNT.fullmatch(sample)
+        if trm and not enm:selected="tr"
+        elif enm and not trm:selected="en"
+        else:selected=selected[5:]
     if selected=='unknown':
         if re.fullmatch(r'[+-]?\d{1,3}[.,]\d{3}',sample):return s,'text'
         trm=_AMOUNT.fullmatch(sample);enm=_EN_AMOUNT.fullmatch(sample)
@@ -76,6 +81,9 @@ def typed(raw,locale='tr'):
 
 def number_format(raw,locale='tr'):
     s=str(raw)
+    if locale.startswith("auto:"):
+        trm=_AMOUNT.fullmatch(s);enm=_EN_AMOUNT.fullmatch(s)
+        locale="en" if enm and not trm else "tr" if trm and not enm else locale[5:]
     if locale=='unknown':locale='en' if _EN_AMOUNT.fullmatch(s) and not _AMOUNT.fullmatch(s) else 'tr'
     m=re.search(r'\.([0-9]+)$' if locale=='en' else r',([0-9]+)',s)
     return '#,##0.'+'0'*max(2,len(m.group(1))) if m else '#,##0.########'
@@ -93,12 +101,12 @@ def verify_table_workbook(probe,path,tables,max_rows,check_cancel):
                 if (ws.max_row,ws.max_column)!=(end-start,width):raise ValueError('worksheet dimensions mismatch')
                 for idx,row in enumerate(ws.iter_rows(min_row=1,max_row=end-start,max_col=width)):
                     if idx%200==0:check_cancel()
-                    for c,raw in zip(row,tab.rows[start+idx]):
-                        locale=tab.locale_at(start+idx) if hasattr(tab,'locale_at') else 'tr'
+                    for col,(c,raw) in enumerate(zip(row,tab.rows[start+idx])):
+                        locale=tab.locale_at(start+idx,col) if hasattr(tab,'locale_at') else 'tr'
                         expected,kind=typed(raw,locale);actual=c.value
                         if kind=='empty':ok=actual is None
                         elif kind=='date':ok=(isinstance(actual,datetime) and actual.date()==expected and actual.time()==datetime.min.time() and c.data_type=='d' and c.number_format=='DD.MM.YYYY')
-                        elif kind=='number':ok=(type(actual) in (int,float) and Decimal(str(actual))==Decimal(str(expected)) and c.data_type=='n' and c.number_format==number_format(raw,locale))
+                        elif kind=='number':ok=(type(actual) in (int,float) and Decimal(str(actual))==Decimal(str(expected)) and c.data_type=='n' and c.number_format=='General')
                         else:ok=(actual==expected and c.data_type=='s')
                         if not ok:raise ValueError(f'cell readback mismatch: sheet {si}, row {idx+1}, col {getattr(c,"column","?")}')
                 wanted=set()

@@ -11,19 +11,19 @@ const PYTHON_SOURCE_SHA256=Object.freeze({
   "__init__.py": "d0549eb8f473455fc1aa598e400a1d22ebfe4ae04ffb1779a3485cf76c113e35",
   "watermark_evidence.py": "660a8d41b3ad9859c8f4a0cce486499b8ba7782215864832a12e6373c698371a",
   "clip_evidence.py": "2f4a796139b8b2aa5717c98b04137055e703738640a7445a0421d5702fd3da20",
-  "value_validation.py": "625a8ec690108c1edabb2929cb29768b6af79fd3b278c686f58c099889b1e8f1",
+  "value_validation.py": "2192554c1e3325802fe076757862e4af23a548d7f397efadf3b5135dc70e0c08",
   "disk_workbook.py": "b802090cee02bd9fff5e65dc55e04f3507e82957b974b7989666e2eeb1b0121d",
   "disk_xml.py": "8e3d027a1fbc4d7fcd16d9558e0c4e8a85a1b3213fe76fb80679d1eb69d069e9",
   "disk_rows.py": "abe5ae0a8413f207ef978d3c6a3cd1bbd6e6785d2eb0d351e7d8250646b020d7",
   "page_cache.py": "9211c12c63dbe48968f2c6104ad2fb14fee5497938f4517882b527d522058586",
   "scan_validation.py": "e4e203b448ba8c9824bbbce7da1fa0266141d5f360779c7a80185e08b691aa6b",
   "hybrid_verify.py": "1f4ce37ab4abbdd8fc739c56e649e681043c4d420c425b9aea624f2875f570be",
-  "table_geometry.py": "35b64c53e4e25436580151cbd91aa5a475c7cf29b035ee35bca4f76606d8cc03",
+  "table_geometry.py": "49108422694ccd343dbbd138f875f2090ab8f464284bb6d24602bc3518b57d5b",
   "borderless.py": "59d6fad5450e4e3410fc84f2843da1ac0913aa1cb2a8a805ef9a5c2a2b107615",
   "semantic_fields.py": "30176f1ed36d68790a3b644117842da936c40df245418604069beff3b4c0c1a0",
   "semantic_tables.py": "8120683e46ce96bd4e08e73b43fdd342a4a3e8a05a36583b6b2aaf5452d6e6c4",
   "document_layout.py": "fd1f398e6b5e2ecc9cff570ca10d9abcb762fc78dfd45b259faeaf5818d32f59",
-  "engine.py": "099bab7ac0267fc8a91d616bbed939defca4cbe0398f7d8482603385da3c3ba8"
+  "engine.py": "a459bfe258a62855bcdc3809a6d547b79f10f2d5b10669a4e972c842fdc60038"
 });
 async function loadPythonSource(filename){
  const expected=PYTHON_SOURCE_SHA256[filename];
@@ -111,7 +111,7 @@ async function convert(bytes,file,ocrPayload=null,outputHandle=null){
        inputPath="/tmp/tablova-source/input.pdf";
        inputMode="blob-range";
        try{
-        const {attachRangeCache}=await import(new URL("./input-range-cache.mjs?v=stage116-single-sheet.1",base).href);
+        const {attachRangeCache}=await import(new URL("./input-range-cache.mjs?v=stage117-plain.1",base).href);
         rangeCache=attachRangeCache(python.FS,inputPath,file);
        }catch{}
 
@@ -124,7 +124,7 @@ async function convert(bytes,file,ocrPayload=null,outputHandle=null){
    if(!Number.isSafeInteger(size)||size<=0)throw new Error("Invalid PDF size");
    if(inputMode==="memory"&&size>512*1024*1024)throw new Error("Memory input budget exceeded; use a browser with local range file access.");
    let router=null;
-   try{router=await import(new URL("./hybrid/router.mjs?v=stage116-single-sheet.1",base).href)}catch{}
+   try{router=await import(new URL("./hybrid/router.mjs?v=stage117-plain.1",base).href)}catch{}
    const budget=router?router.candidateInputBudget(globalThis.navigator?.deviceMemory):0;
    if(isFile){
      // Read the small trailer first. Non-OpenPDF input never needs a full JS copy.
@@ -149,7 +149,7 @@ async function convert(bytes,file,ocrPayload=null,outputHandle=null){
    prepared.candidate=null;
    if(outputHandle){
      try{
-       const {openDiskWorkbook}=await import(new URL("./output-spool.mjs?v=stage116-single-sheet.1",base).href);
+       const {openDiskWorkbook}=await import(new URL("./output-spool.mjs?v=stage117-plain.1",base).href);
        disk=await openDiskWorkbook(outputHandle);
        const root=await navigator.storage.getDirectory();
        const dir=await root.getDirectoryHandle("tablova-output-spool");

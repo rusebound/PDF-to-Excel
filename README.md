@@ -2,12 +2,14 @@
 
 **Yayıncı: Demirhan ÖZDEMİR** · Türkçe · Yerel işlem
 
-**[Tablova web uygulamasını aç](https://rusebound.github.io/PDF-to-Excel/)** — PDF tablolarını düzenlenebilir Excel çalışma kitaplarına dönüştürün. Web motoru Aşama 11.6 ile geliştirilmiştir: aralık tabanlı PDF okuma, disk yönetimi, tablo geometrisi, çoklu dosya ve OCR önizlemesi. Yayındaki sürüm GitHub Pages dağıtım durumuna bağlıdır.
+**[Tablova web uygulamasını aç](https://rusebound.github.io/PDF-to-Excel/)** — PDF tablolarını düzenlenebilir Excel çalışma kitaplarına dönüştürün. Web motoru Aşama 11.7 ile geliştirilmiştir: aralık tabanlı PDF okuma, disk yönetimi, tablo geometrisi, çoklu dosya ve OCR önizlemesi. Yayındaki sürüm GitHub Pages dağıtım durumuna bağlıdır.
 
 | Sürüm | Kullanım |
 | --- | --- |
 | Web önizlemesi | [Kurulumsuz Tablova](https://rusebound.github.io/PDF-to-Excel/) · [Gizlilik ve teknik sınırlar](docs/GIZLILIK_VE_SINIRLAR.md) |
 | Chromium eklentisi | [Yayımlanan paketler](https://github.com/rusebound/PDF-to-Excel/releases) — aşağıdaki kurulum adımları eklenti içindir |
+
+**Web çıktısı:** Sade Excel hücreleri; kaynak başlıkları korunur, kanıtlanmış devam başlıkları tekrar edilmez. Renk, özel yazı tipi, filtre ve satır/sütun boyutlandırması uygulanmaz. Sayı, tarih ve tanımlayıcı veri türleri korunur.
 
 **Web motorunun sınırları:** Karmaşık taranmış belgeler reddedilebilir; her PDF tek Excel sekmesine aktarılır; bağımsız tablolar ve başlıkları alt alta korunur. Excel'in tek sekme satır/sütun sınırı aşılırsa çıktı reddedilir. Her PDF için kayıpsız dönüşüm garantisi yoktur. Çıktıyı kaynakla karşılaştırın.
 

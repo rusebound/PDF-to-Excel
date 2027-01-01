@@ -17,10 +17,9 @@ from typing import Callable
 
 import pdfplumber
 from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from .hybrid_verify import verify_page
-from .value_validation import typed as _typed, number_format, verify_table_workbook
+from .value_validation import typed as _typed, verify_table_workbook
 from .table_geometry import find_ruled_tables, is_header, clean_page, is_watermark_char
 from .borderless import find_borderless_tables, covers_page
 from .document_layout import is_document_layout, collect_document_page, write_document_workbook
@@ -57,10 +56,17 @@ class TableData:
     row_boundaries: tuple[float,...] = ()
     header_rows: frozenset = frozenset()
     locale_ranges: tuple = ()
-    def locale_at(self,index):
+    role_ranges: tuple = ()
+    def locale_at(self,index,col=None):
         from bisect import bisect_right
         if not self.locale_ranges:return "tr"
         i=bisect_right(self.locale_ranges,(index,chr(0x10ffff)))-1
+        if col is not None and self.role_ranges:
+            from bisect import bisect_right
+            j=bisect_right(self.role_ranges,index,key=lambda p:p[0])-1
+            if j>=0 and col<len(self.role_ranges[j][1]):
+                mode=self.role_ranges[j][1][col]
+                if mode:return mode
         return self.locale_ranges[i][1] if i>=0 else "text"
 
 
@@ -366,13 +372,123 @@ def _repeated_prefix(prev,item):
     return 0
 
 
+def _label_key(value):
+    return re.sub(r"\s+","",str(value).casefold()).replace("\u0307","")
+
+
+def _report_header(row):
+    return (len(row) in (11,12,13) and _label_key(row[0])=="takipno"
+            and _label_key(row[1])=="adsoyad"
+            and "tarih" in _label_key(row[4])
+            and "kesinti" in _label_key(row[6]))
+
+
+def _report_record(row):
+    if len(row) not in (11,12,13):return False
+    identifier=re.sub(r"\s+","",str(row[0]))
+    date=re.sub(r"\s+","",str(row[4]))
+    return (bool(re.fullmatch(r"(?:[A-Z0-9]{6,7}|[A-Z]{4}\+[0-9]{5})",identifier,re.I))
+            and _typed(date,"unknown")[1]=="date"
+            and bool(str(row[1]).strip())
+            and _cell_kind(row[6]) in ("number","masked")
+            and (_cell_kind(row[5]) in ("number","masked") or bool(str(row[5]).strip())))
+
+
+def _report_schema(tab):
+    if not tab.method.startswith("digital/ruled") or not tab.boundaries:return False
+    rows=tab.rows[:16]
+    data=[r for r in rows if not _report_header(r)]
+    return bool(data and all(_report_record(r) for r in data))
+
+
+def _relative_geometry(a,b):
+    if not a.boundaries or len(a.boundaries)!=len(b.boundaries):return False
+    ax=a.boundaries;bx=b.boundaries
+    wa=ax[-1]-ax[0];wb=bx[-1]-bx[0]
+    if min(wa,wb)<=0:return False
+    return (abs(wa/wb-1)<=.20 and abs(ax[0]-bx[0])<=35
+            and all(abs((x-ax[0])/wa-(y-bx[0])/wb)<=.008 for x,y in zip(ax,bx)))
+
+
+def _compatible_report_headers(a,b):
+    if len(a)!=len(b):return False
+    return all(not y or x==y for x,y in zip(map(_label_key,a),map(_label_key,b)))
+
+
+def _report_header_indices(tab):
+    return [i for i,r in enumerate(tab.rows[:4]) if _report_header(r)]
+
+
+def _column_mode(values):
+    # Resolve ambiguous separators from the column, not adjacent columns.
+    en=tr=0
+    for v in values:
+        x=str(v).strip()
+        if re.fullmatch(r"[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{1,2}",x):en+=1
+        if re.fullmatch(r"[+-]?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,2}",x):tr+=1
+    return "auto:en" if en and not tr else "auto:tr" if tr and not en else "unknown"
+
+
+def _report_modes(tab):
+    sample=[r for r in tab.rows[:128] if _report_record(r)]
+    modes=["text"]*len(tab.rows[0])
+    for c in (4,5,6):
+        modes[c]=_column_mode([r[c] for r in sample]) if c!=4 else "unknown"
+    # In some reports the final result is an amount, in others prose.
+    if len(modes)==12:modes[-1]=_column_mode([r[-1] for r in sample])
+    return tuple(modes)
+
+
+def _normalize_report_row(row):
+    row=list(row)
+    if _report_header(row):return [" ".join(str(v).split()) for v in row]
+    if not _report_record(row):return row
+    row[0]=re.sub(r"\s+","",str(row[0]))
+    row[4]=re.sub(r"\s+","",str(row[4]))
+    # No guessed spelling: join physical lines with spaces; preserve all glyphs.
+    row[1]=" ".join(str(row[1]).split())
+    # Preserve explicit blank paragraphs, reflow only physical single newlines.
+    for c in range(2,len(row)):
+        if c in (4,5,6):continue
+        row[c]=re.sub(r"(?<!\n)\n(?!\n)"," ",str(row[c]))
+    return row
+
+
 def _join_continuations(tables: list[TableData], row_arena=None) -> list[TableData]:
     results=[]
     page_counts=Counter(t.page for t in tables)
     profile={}
+    report_header=None
+    report_prev=False
     for index,item in enumerate(tables):
         if not item.rows:continue
         prev=results[-1] if results else None
+        report_item=_report_schema(item)
+        if (prev and report_prev and report_item and item.page in (prev.page,prev.page+1)
+                and not prev.merges and not item.merges
+                and (_relative_geometry(prev,item) or (
+                    report_header is not None and len(prev.rows[0])==len(item.rows[0])
+                    and _report_header(item.rows[0])
+                    and _compatible_report_headers(report_header,item.rows[0])))):
+            heads=_report_header_indices(item)
+            skip=0
+            compatible=True
+            if heads:
+                if heads!=[0]:compatible=False
+                elif report_header is not None:
+                    if _compatible_report_headers(report_header,item.rows[0]):skip=1
+                    else:compatible=False
+            if compatible:
+                if heads and report_header is None:report_header=list(item.rows[0])
+                start=len(prev.rows)
+                if row_arena is not None:prev.rows.extend_from(item.rows,skip)
+                else:prev.rows.extend(item.rows[skip:])
+                prev.role_ranges+=((start,_report_modes(item)),)
+                prev.page=item.page
+                # Track latest geometry, not the first page's scaling.
+                prev.boundaries=item.boundaries
+                prev.bbox=item.bbox
+                continue
         if (prev and not prev.method.startswith(("ocr/","document/")) and not item.method.startswith(("ocr/","document/"))
                 and prev.page+1==item.page and page_counts[prev.page]==1 and page_counts[item.page]==1
                 and _same_geometry(prev,item)):
@@ -395,6 +511,9 @@ def _join_continuations(tables: list[TableData], row_arena=None) -> list[TableDa
         results.append(TableData(item.page,row_arena.rows(item.rows) if row_arena else [list(r) for r in item.rows],
                                  item.method,item.bbox,item.boundaries,item.merges,item.page_size,item.row_boundaries))
         profile=_data_anchors(item.rows)
+        report_prev=report_item
+        if report_item:results[-1].role_ranges=((0,_report_modes(item)),)
+        report_header=list(item.rows[0]) if report_item and _report_header(item.rows[0]) else None
     return results
 
 
@@ -422,25 +541,33 @@ def _pack_single_sheet(tables,row_arena=None):
     total=sum(len(t.rows) for t in tables)+max(0,len(tables)-1)
     if total>MAX_ROWS:raise ConversionError("Single worksheet exceeds Excel row limit; no workbook generated.")
     if width>MAX_COLS:raise ConversionError("Excel column limit exceeded")
-    ranges=[];headers=set();merges=[];pos=0
+    ranges=[];role_ranges=[];headers=set();merges=[];pos=0
     def rows():
         nonlocal pos
         for i,t in enumerate(tables):
             if i:
-                ranges.append((pos,"text"));pos+=1
+                ranges.append((pos,"text"));role_ranges.append((pos,("text",)*width));pos+=1
                 yield [""]*width
             locale="text" if t.method.startswith("document/") else infer_locale(t.rows[:65])
             ranges.append((pos,locale))
-            if not t.method.startswith("document/"):headers.add(pos)
+            report=_report_schema(t)
+            if report and t.role_ranges:
+                role_ranges.extend((pos+off,modes) for off,modes in t.role_ranges)
+            else:
+                role_ranges.append((pos,_report_modes(t) if report else ()))
+            if not report and not t.method.startswith("document/"):headers.add(pos)
             merges.extend((r+pos,c,r2+pos,c2) for r,c,r2,c2 in t.merges)
             for row in t.rows:
                 if len(row)>width:raise ConversionError("Invalid table column geometry")
+                if report:
+                    if _report_header(row):headers.add(pos)
+                    row=_normalize_report_row(row)
                 pos+=1
                 yield list(row)+[""]*(width-len(row))
     packed=row_arena.rows(rows()) if row_arena is not None else list(rows())
     bounds=tables[0].boundaries if len(tables)==1 else ()
     return TableData(tables[0].page,packed,"document/packed",boundaries=bounds,merges=tuple(merges),
-                     locale_ranges=tuple(ranges),header_rows=frozenset(headers))
+                     locale_ranges=tuple(ranges),header_rows=frozenset(headers),role_ranges=tuple(role_ranges))
 
 
 def _set_cell(cell, raw: str, locale="tr") -> None:
@@ -448,6 +575,8 @@ def _set_cell(cell, raw: str, locale="tr") -> None:
         raise ConversionError("Excel cell character limit exceeded")
     value, kind = _typed(raw,locale)
     if kind == "empty":
+        # Emit a style-free empty cell to preserve trailing blank geometry.
+        cell.value = ""
         return
     if kind == "date":
         cell.value = value
@@ -455,7 +584,6 @@ def _set_cell(cell, raw: str, locale="tr") -> None:
         return
     if kind == "number":
         cell.value = value
-        cell.number_format = number_format(raw,locale)
         return
     # openpyxl interprets a leading '=' as an executable formula.
     cell.value = value
@@ -467,7 +595,6 @@ def _sheet_name(index: int) -> str:
 
 
 def _write_workbook(tables: list[TableData], output: Path, stop: Event | None, *, streaming=None) -> int:
-    import math
     from openpyxl.cell import WriteOnlyCell
     eligible=not any(t.merges for t in tables)
     if streaming is None:
@@ -477,11 +604,6 @@ def _write_workbook(tables: list[TableData], output: Path, stop: Event | None, *
     wb=Workbook(write_only=streaming)
     if not streaming:wb.remove(wb.active)
     written = 0
-    regular_alignment=Alignment(vertical="top",wrap_text=True)
-    header_alignment=Alignment(wrap_text=True,vertical="center")
-    header_font=Font(name="Aptos",size=10,bold=True,color="FFFFFF")
-    header_fill=PatternFill("solid",fgColor="1A3550")
-    masked_fill=PatternFill("solid",fgColor="FFF1C2")
     try:
         for tab in tables:
             _check_cancel(stop)
@@ -490,12 +612,6 @@ def _write_workbook(tables: list[TableData], output: Path, stop: Event | None, *
             width = len(tab.rows[0])
             if width > MAX_COLS or any(len(row)!=width for row in tab.rows):
                 raise ConversionError("Invalid table column geometry")
-            if len(tab.boundaries)==width+1:
-                default_widths=[max(10,min(75,(b-a)/5.5)) for a,b in zip(tab.boundaries,tab.boundaries[1:])]
-            else:
-                sample=tab.rows[:100]
-                default_widths=[max(10,min(75,max(len(line) for row in sample
-                                for line in (str(row[c]).splitlines() or [""])))) for c in range(width)]
             if any(r//MAX_ROWS != r2//MAX_ROWS for r,c,r2,c2 in tab.merges):
                 raise ConversionError("Merged cell crosses Excel worksheet row limit")
             sheet_parts=[]
@@ -512,49 +628,22 @@ def _write_workbook(tables: list[TableData], output: Path, stop: Event | None, *
                         count=min(MAX_ROWS,len(tab.rows)-index)
                         dimension=f"A1:{get_column_letter(len(data))}{count}"
                         current_sheet.calculate_dimension=lambda dim=dimension:dim
-                        if count>1 and len(tab.header_rows)<=1:current_sheet.auto_filter.ref=dimension
-                    current_sheet.freeze_panes = "A2"
-                    current_sheet.sheet_view.showGridLines = False
-                    for col, width in enumerate(default_widths, 1):
-                        current_sheet.column_dimensions[get_column_letter(col)].width = width
                 sheet_row = (index % MAX_ROWS) + 1
                 if current_sheet is None:
                     raise ConversionError("Excel çalışma sayfası oluşturulamadı.")
-                needed_lines = 1
                 stream_row=[]
                 for col, raw in enumerate(data, 1):
                     cell = WriteOnlyCell(current_sheet) if streaming else current_sheet.cell(sheet_row, col)
-                    _set_cell(cell, raw, tab.locale_at(index))
-                    if re.fullmatch(r"#{2,}", str(raw).strip()):
-                        cell.fill = masked_fill
-                    cell.alignment = regular_alignment
-                    col_width = default_widths[col - 1] if col <= len(default_widths) else 24
-                    lines = str(raw).split("\n")
-                    lines_needed = sum(max(1, math.ceil(len(line) / max(8, col_width - 4)))
-                                       for line in lines)
-                    needed_lines = max(needed_lines, lines_needed)
-                    if (index in tab.header_rows if tab.locale_ranges else sheet_row == 1):
-                        cell.font = header_font
-                        cell.fill = header_fill
-                        cell.alignment = header_alignment
+                    _set_cell(cell, raw, tab.locale_at(index,col-1))
                     if streaming:stream_row.append(cell)
-                # Excel maximum row height is 409.5pt; avoid hidden text by
-                # accommodating typical wrapped cells and capping pathological ones.
-                current_sheet.row_dimensions[sheet_row].height = min(405, max(
-                    26 if sheet_row == 1 else 19, needed_lines * 15 + 7))
                 if streaming:
                     current_sheet.append(stream_row)
-                    # Row formatting has been emitted; release metadata as well.
-                    current_sheet.row_dimensions.pop(sheet_row,None)
                 written += 1
             for r,c,r2,c2 in tab.merges:
                 if any(tab.rows[i][j] for i in range(r,r2+1) for j in range(c,c2+1) if (i,j)!=(r,c)):
                     raise ConversionError("Merged cell would discard existing data")
                 sheet_parts[r//MAX_ROWS].merge_cells(start_row=r%MAX_ROWS+1,start_column=c+1,
                                                        end_row=r2%MAX_ROWS+1,end_column=c2+1)
-            for part in sheet_parts:
-                if not streaming and part.max_row>1 and not part.merged_cells.ranges and len(tab.header_rows)<=1:
-                    part.auto_filter.ref=part.dimensions
         if not wb.worksheets:
             raise ConversionError("Excel'e aktarılabilecek tablo bulunamadı.")
         wb.save(output)
@@ -772,11 +861,22 @@ def convert_pdf(
     if masked_amount_cells:
         warnings.append(
             f"Kaynak PDF'de {masked_amount_cells} tutar hücresi okunabilir sayı yerine "
-            "###### içeriyor; bu hücreler Excel'de sarı işaretlendi."
+            "###### içeriyor; kaynak metin korundu; bu tutarları kontrol edin."
         )
     tables = _join_continuations(raw_tables,row_arena)
     logical_table_count=sum(not t.method.startswith("document/") for t in tables)
     if tables:tables=[_pack_single_sheet(tables,row_arena)]
+    if tables:
+        packed=tables[0]
+        unverified_amounts=0
+        for index,row in enumerate(packed.rows):
+            if index%1000==0:_check_cancel(stop)
+            if index in packed.header_rows or not _report_record(row):continue
+            for col in (5,6):
+                if row[col] and not re.fullmatch(r"#{2,}",str(row[col]).strip()) and _typed(row[col],packed.locale_at(index,col))[1]!="number":
+                    unverified_amounts+=1
+        if unverified_amounts:
+            warnings.append(f"{unverified_amounts} tutar hucresi sayisal olarak dogrulanamadi; kaynak metin korundu. Toplamlari kontrol edin.")
     if not tables and not document_pages:
         raise ConversionError("PDF içinde güvenilir şekilde çıkarılabilen tablo bulunamadı. " +
                               (" ".join(warnings[:2]) if warnings else ""))

@@ -122,6 +122,36 @@ def _overlap(a, b):
     return inter / area if area else 0
 
 
+def _label_key(s):
+    return re.sub(r"\s+", "", s.casefold()).replace("\u0307", "")
+
+
+def _repair_header_spill(rows, cell_chars):
+    """Move only proven bold label glyphs back to their preceding header.
+    No numeric character is removed; ambiguous mixed content is untouched.
+    """
+    labels={"i\u015flemtutar\u0131", "kesintitutar\u0131", "toplamtutar", "birimfiyat"}
+    for r in range(len(rows)-1):
+        if len(rows[r])<4:continue
+        for c,raw in enumerate(rows[r]):
+            key=_label_key(raw)
+            if not key or not any(x.startswith(key) and x!=key for x in labels):continue
+            above=cell_chars.get((r,c),[])
+            below=cell_chars.get((r+1,c),[])
+            fonts={ch.get("fontname") for ch in above if ch.get("text","").strip()}
+            if len(fonts)!=1 or not any("bold" in str(f).lower() for f in fonts):continue
+            spill=[ch for ch in below if ch.get("fontname") in fonts]
+            data=[ch for ch in below if ch.get("fontname") not in fonts]
+            if not spill or not data:continue
+            fragment=_cell_text(spill,c)
+            amount=_cell_text(data,c)
+            if _label_key(raw+fragment) not in labels:continue
+            if not re.fullmatch(r"[+-]?\d[\d., ]*",amount.strip()):continue
+            # All source glyphs still have exactly one owner.
+            rows[r][c]=raw+"\n"+fragment
+            rows[r+1][c]=amount
+
+
 def find_ruled_tables(page, *, precleaned=False):
     clean, filtered_count = (page,0) if precleaned else clean_page(page)
     try:
@@ -156,6 +186,7 @@ def find_ruled_tables(page, *, precleaned=False):
                 cell_chars[anchor].append(ch)
             rows = [[_cell_text(cell_chars.get((r,c), []), c)
                      for c in range(len(xs)-1)] for r in range(len(ys)-1)]
+            _repair_header_spill(rows,cell_chars)
             if any(any(value for value in row) for row in rows):
                 tables.append(ExtractedGrid(rows, tuple(candidate.bbox), tuple(xs), merges, tuple(ys)))
         tables.sort(key=lambda t: (t.bbox[1], t.bbox[0]))

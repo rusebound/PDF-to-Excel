@@ -40,3 +40,7 @@ Bu geliştirilmiş önizleme sürümü bağımsız güvenlik denetiminden geçme
 Dağıtılan kütüphaneler ve lisans bilgileri için [üçüncü taraf bildirimi](UCUNCU_TARAF_BAGIMLILIKLAR.md) belgesine bakın. Web uygulamasının kaynakları [web-src](../web-src/) içindedir; Python motorunun kaynakları webde statik olarak erişilebilir olduğundan kapalı kaynak/sır niteliğinde kabul edilmemelidir.
 
 **Kurumsal veya kişisel hassas belgeler:** Kurum bilgi güvenliği politikasının açık onayı olmadan işlem yapılmamalıdır.
+
+## Sade Excel çıktısı (11.7)
+
+Excel hücrelerine dekoratif biçimlendirme, renk, filtre veya sabitlenmiş başlık eklenmez. Kaynak başlıkları ve hücre geometrisi korunur; yalnızca kanıtlanmış tekrarlar ayıklanır. Tarihler için gerekli tarih biçimi uygulanır. Okunamayan tutarlar kaynak metin olarak korunur ve uyarıyla bildirilir.

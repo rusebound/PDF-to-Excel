@@ -1,0 +1,9 @@
+
+
+# Local-only validation material; never include in releases.
+/tests/
+**/__pycache__/
+*.pyc
+*.pdf
+*.xlsx
+STAGE*REPORT*.md
